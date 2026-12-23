@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CARD_WIDTH } from '../desk/geometry'
 import { DEFAULT_PENS } from '../ink/constants'
-import { AREA_JARS_KEY, ARRANGEMENT_KEY, DATA_KEY, HANDWRITING_KEY, LANGUAGE_KEY, PENS_KEY, THEME_KEY } from '../lib/storage'
+import { AREA_JARS_KEY, ARRANGEMENT_KEY, DATA_KEY, FETCH_ON_ARRIVAL_KEY, HANDWRITING_KEY, LANGUAGE_KEY, PENS_KEY, THEME_KEY } from '../lib/storage'
 import { makeArea, makeCard, makeData, makeItem, rowOfAreas } from '../test/fixtures'
 import type { MtfData } from '../types'
 import { createAppStore } from './appStore'
@@ -371,6 +371,24 @@ describe('Card actions', () => {
     store.getState().replaceData(makeData({ areas: [makeArea({ id: 'x1' })] }))
     expect(store.getState().handwriting).toBe(true)
     expect(localStorage.getItem(HANDWRITING_KEY)).toBe('1')
+  })
+
+  it('"Traer lo nuevo al entrar" is on until turned off, writes only its key and survives a reload and an Import (#57)', () => {
+    const store = storeWith()
+    expect(store.getState().fetchOnArrival).toBe(true)
+    const before = store.getState().data
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+
+    store.getState().setFetchOnArrival(false)
+    expect(store.getState().fetchOnArrival).toBe(false)
+    expect(store.getState().data).toBe(before)
+    expect(setItem.mock.calls.map(([key]) => key)).toEqual([FETCH_ON_ARRIVAL_KEY])
+    expect(createAppStore().getState().fetchOnArrival).toBe(false)
+
+    store.getState().replaceData(makeData({ areas: [makeArea({ id: 'x1' })] }))
+    expect(store.getState().fetchOnArrival).toBe(false)
+    expect(localStorage.getItem(FETCH_ON_ARRIVAL_KEY)).toBe('0')
+    expect(storedData()).not.toHaveProperty('fetchOnArrival')
   })
 
   it('the pens start as the defaults; choosePen and editPen write only mtf_pens and survive a reload (#51)', () => {

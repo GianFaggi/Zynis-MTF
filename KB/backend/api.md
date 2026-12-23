@@ -64,9 +64,11 @@ dotnet user-secrets set "Google:ClientSecret" "<value>" --project api/Mtf.Api
 Needs the .NET 10 SDK and Docker Desktop running. From the repo root:
 
 ```bash
-dotnet build api/Mtf.slnx          # build
+dotnet build api/Mtf.slnx          # build; add --no-incremental to see every warning
 dotnet test api/Mtf.slnx           # every test; starts Postgres 17 containers itself
 ```
+
+**The build has no warnings, and stays that way** (CLAUDE.md, Rules). `NU1903` means a package has a known vulnerability, often one brought by another package: `dotnet nuget why api/Mtf.slnx <package>` says which. First try a newer version of the package that brings it; if that does not help, reference the patched version directly, with a comment saying when to remove it (`Microsoft.Bcl.Cryptography` in `Mtf.Api.csproj`). The test project references the ASP.NET Core framework so it uses the framework's assemblies, not the old package `Resend` asks for.
 
 Two ways to run the API on `http://localhost:5000`:
 

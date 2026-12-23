@@ -16,6 +16,7 @@ export const ARRANGEMENT_KEY = 'mtf_arrangement'
 export const AREA_JARS_KEY = 'mtf_area_jars'
 export const HANDWRITING_KEY = 'mtf_handwriting'
 export const PENS_KEY = 'mtf_pens'
+export const FETCH_ON_ARRIVAL_KEY = 'mtf_fetch_on_arrival'
 export const SESSION_KEY = 'mtf_session'
 export const RECOVERY_KEY_PREFIX = 'mtf_data_recovery_'
 export const SYNC_KEY = 'mtf_sync'
@@ -156,6 +157,15 @@ export function loadPens(): Pens {
 
 export function savePens(pens: Pens): void {
   write(PENS_KEY, JSON.stringify(pens))
+}
+
+/** Whether "Traer lo nuevo al entrar" is on on this device (#57); on unless `'0'` was stored. */
+export function loadFetchOnArrival(): boolean {
+  return read(FETCH_ON_ARRIVAL_KEY) !== '0'
+}
+
+export function saveFetchOnArrival(on: boolean): void {
+  write(FETCH_ON_ARRIVAL_KEY, on ? '1' : '0')
 }
 
 /** Whether MTF already placed this device's Welcome Card (#20). A device setting, like the theme: never in the Backup. */

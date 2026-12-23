@@ -191,6 +191,8 @@ export const en: Messages = {
   syncNever: 'Not synced on this device yet.',
   syncPending: (n: number) => (n === 1 ? '1 change goes up on the next sync.' : `${n} changes go up on the next sync.`),
   syncNow: 'Sync now',
+  fetchOnArrival: "Get what's new on opening",
+  fetchOnArrivalOff: 'Changes from your other devices arrive when you tap "Sync now". What you write here still goes up.',
   syncRecover: 'Recover the previous desk',
   syncRecoverNote: (date: string) => `We kept your previous desk before using the account's. You can recover it until ${date}.`,
   syncRecovered: 'Your previous desk is back',

@@ -9,6 +9,7 @@ import { resetStores } from '../test/stores'
 import type { Card, SyncRecord, SyncState } from '../types'
 import {
   RETRY_DELAYS,
+  arrive,
   chooseAccount,
   chooseUpload,
   claimDesk,
@@ -89,7 +90,7 @@ describe('sync engine', () => {
       useAppStore.getState().createCard({ x: 200, y: 300 })
       expect(loadSync().pending).toEqual({})
 
-      await syncNow()
+      await arrive()
       expect(pull).not.toHaveBeenCalled()
       expect(push).not.toHaveBeenCalled()
     })
@@ -101,7 +102,7 @@ describe('sync engine', () => {
       accountHas([cardRecord(makeCard({ id: 'remote', title: 'Del teléfono', updatedAt: 5 }))])
       acceptPushes()
 
-      await syncNow()
+      await arrive()
 
       expect(useAppStore.getState().data.cards.map((card) => card.id)).toContain('remote')
       expect(loadSync().pending).toEqual({})
@@ -117,7 +118,7 @@ describe('sync engine', () => {
       accountHas([cardRecord(makeCard({ id: 'remote' }))], 12)
       acceptPushes()
 
-      await syncNow()
+      await arrive()
 
       expect(pull).toHaveBeenCalledWith(10)
       expect(pushedIds()).toEqual([`card:${id}`])
@@ -131,11 +132,11 @@ describe('sync engine', () => {
       initSync()
       accountHas([])
       acceptPushes()
-      await syncNow()
+      await arrive()
       expect(useDeskStore.getState().toast).toBeNull()
 
       accountHas([cardRecord(makeCard({ id: 'remote' }))])
-      await syncNow()
+      await arrive()
       expect(useDeskStore.getState().toast?.title).toBe('Tu escritorio está al día')
     })
 
@@ -147,11 +148,11 @@ describe('sync engine', () => {
       accountHas([])
       push.mockResolvedValueOnce({ sent: [], failure: { ok: false, code: 'aborted' } })
 
-      await syncNow()
+      await arrive()
       expect(loadSync().pending).toHaveProperty(`card:${id}`)
 
       acceptPushes()
-      await syncNow()
+      await arrive()
       expect(pushedIds()).toEqual([`card:${id}`])
       expect(loadSync().pending).toEqual({})
     })
@@ -163,14 +164,14 @@ describe('sync engine', () => {
       initSync()
       pull.mockResolvedValue({ ok: false, code: 'server_error', status: 503 })
 
-      await syncNow()
+      await arrive()
       for (const delay of RETRY_DELAYS) await vi.advanceTimersByTimeAsync(delay)
       expect(pull).toHaveBeenCalledTimes(4)
 
       await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
       expect(pull).toHaveBeenCalledTimes(4)
 
-      await syncNow()
+      await arrive()
       expect(pull).toHaveBeenCalledTimes(5)
     })
 
@@ -181,7 +182,7 @@ describe('sync engine', () => {
       initSync()
       pull.mockResolvedValue({ ok: false, code: 'too_many_requests', status: 429, retryAfter: 45 })
 
-      await syncNow()
+      await arrive()
       await vi.advanceTimersByTimeAsync(44_000)
       expect(pull).toHaveBeenCalledTimes(1)
       await vi.advanceTimersByTimeAsync(1_000)
@@ -195,7 +196,7 @@ describe('sync engine', () => {
       initSync()
       pull.mockResolvedValue({ ok: false, code: 'offline' })
 
-      await syncNow()
+      await arrive()
       await vi.advanceTimersByTimeAsync(10 * 60 * 1000)
       expect(pull).toHaveBeenCalledTimes(1)
     })
@@ -209,7 +210,7 @@ describe('sync engine', () => {
       accountHas([])
       push.mockResolvedValue({ sent: [], failure: { ok: false, code: 'session_ended', status: 401 } })
 
-      await syncNow()
+      await arrive()
       useAccountStore.setState({ email: null, accessToken: null })
       await vi.advanceTimersByTimeAsync(10 * 60 * 1000)
 
@@ -229,13 +230,119 @@ describe('sync engine', () => {
       accountHas([])
       acceptPushes()
 
-      const first = syncNow()
-      void syncNow()
-      void syncNow()
+      const first = arrive()
+      void arrive()
+      void arrive()
       expect(pull).toHaveBeenCalledTimes(1)
       answer()
       await first
       await vi.waitFor(() => expect(pull).toHaveBeenCalledTimes(2))
+    })
+  })
+
+  describe('arriving with "Traer lo nuevo al entrar" off (#57)', () => {
+    const remote = makeCard({ id: 'remote', title: 'Del teléfono', updatedAt: 5 })
+
+    beforeEach(() => {
+      useAppStore.setState({ fetchOnArrival: false })
+      accountHas([cardRecord(remote)], 12)
+      acceptPushes()
+    })
+
+    it('sends what is pending, earlier changes included, and never fetches', async () => {
+      syncedBefore()
+      signedIn()
+      initSync()
+      const id = useAppStore.getState().createCard({ x: 200, y: 300 })!
+      // MTF closed before it could send, and opens again.
+      resetSyncEngine()
+      initSync()
+
+      await arrive()
+
+      expect(pushedIds()).toEqual([`card:${id}`])
+      expect(pull).not.toHaveBeenCalled()
+      expect(loadSync()).toMatchObject({ cursor: 10, pending: {} })
+      expect(useAppStore.getState().data.cards.map((card) => card.id)).toEqual([id])
+    })
+
+    it('makes no request with nothing pending', async () => {
+      syncedBefore()
+      signedIn()
+      initSync()
+
+      await arrive()
+
+      expect(pull).not.toHaveBeenCalled()
+      expect(push).not.toHaveBeenCalled()
+    })
+
+    it('runs the first sync in full, and asks again after its dialog was closed', async () => {
+      signedIn()
+      initSync()
+      useAppStore.getState().createCard({ x: 200, y: 300 })
+
+      await arrive()
+      expect(pull).toHaveBeenCalledWith(0)
+      expect(useSyncStore.getState().choice).not.toBeNull()
+
+      closeChoice()
+      await arrive()
+      expect(useSyncStore.getState().choice).not.toBeNull()
+      expect(push).not.toHaveBeenCalled()
+    })
+
+    it('runs the first sync in full with another Account', async () => {
+      syncedBefore({ owner: 'otra@example.com' })
+      signedIn()
+      initSync()
+      await arrive()
+      expect(pull).toHaveBeenCalledWith(0)
+    })
+
+    it('completes a claim that was waiting', async () => {
+      syncedBefore({ claim: 1 })
+      signedIn()
+      initSync()
+
+      await arrive()
+
+      expect(pull).toHaveBeenCalledWith(0)
+      expect(pushedIds()).toContain('card:remote (deleted)')
+      expect(loadSync().claim).toBeNull()
+    })
+
+    it('still fetches when the user signs in', async () => {
+      syncedBefore()
+      initSync()
+      signedIn()
+      await vi.waitFor(() => expect(pull).toHaveBeenCalledWith(10))
+    })
+
+    it('still fetches with Sincronizar ahora', async () => {
+      syncedBefore()
+      signedIn()
+      initSync()
+
+      await syncNow()
+
+      expect(pull).toHaveBeenCalledWith(10)
+      expect(useAppStore.getState().data.cards.map((card) => card.id)).toEqual(['remote'])
+    })
+
+    it('after too long away, Sincronizar ahora runs the first sign-in rule, and again if its dialog was closed', async () => {
+      syncedBefore()
+      signedIn()
+      initSync()
+      useAppStore.getState().createCard({ x: 200, y: 300 })
+      const expired = { ok: false, code: 'cursor_expired', status: 410 } as const
+
+      for (let time = 0; time < 2; time++) {
+        pull.mockResolvedValueOnce(expired)
+        await syncNow()
+        expect(useSyncStore.getState().choice).not.toBeNull()
+        closeChoice()
+      }
     })
   })
 
@@ -288,7 +395,7 @@ describe('sync engine', () => {
       accountHas([], 0)
       acceptPushes()
 
-      await syncNow()
+      await arrive()
 
       expect(pull).toHaveBeenCalledWith(0)
       expect(push.mock.calls[0][0]).toHaveLength(4) // three Areas and the Card
@@ -303,7 +410,7 @@ describe('sync engine', () => {
       accountHas([{ kind: 'area', id: 'ra', updatedAt: 1, deleted: false, data: { ...defaultAreas(1)[0], id: 'ra' } }, cardRecord(remote)], 7)
       acceptPushes()
 
-      await syncNow()
+      await arrive()
 
       expect(useSyncStore.getState().choice).toBeNull()
       expect(useAppStore.getState().data.cards.map((card) => card.id)).toEqual(['remote'])
@@ -319,7 +426,7 @@ describe('sync engine', () => {
       const before = useAppStore.getState().data
       accountHas([cardRecord(makeCard({ id: 'remote', updatedAt: 99 }))])
 
-      await syncNow()
+      await arrive()
 
       expect(useSyncStore.getState().choice).toMatchObject({
         local: { desk: 1, jar: 0, areas: 3 },
@@ -332,7 +439,7 @@ describe('sync engine', () => {
 
       closeChoice()
       expect(useAppStore.getState().data).toBe(before)
-      await syncNow()
+      await arrive()
       expect(useSyncStore.getState().choice).not.toBeNull()
     })
 
@@ -342,7 +449,7 @@ describe('sync engine', () => {
       const mine = useAppStore.getState().createCard({ x: 200, y: 300 })!
       accountHas([cardRecord(makeCard({ id: 'remote', areaId: 'a1' }))])
       acceptPushes()
-      await syncNow()
+      await arrive()
 
       chooseAccount()
 
@@ -359,7 +466,7 @@ describe('sync engine', () => {
       useAppStore.getState().createCard({ x: 200, y: 300 })
       accountHas([cardRecord(makeCard({ id: 'remote' }))])
       acceptPushes()
-      await syncNow()
+      await arrive()
       const setItem = Storage.prototype.setItem
       const refuse = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
         if (key.startsWith('mtf_data_replaced_')) throw new DOMException('full', 'QuotaExceededError')
@@ -382,7 +489,7 @@ describe('sync engine', () => {
       const mine = useAppStore.getState().createCard({ x: 200, y: 300 })!
       accountHas([cardRecord(makeCard({ id: 'remote', updatedAt: 5 }))])
       acceptPushes()
-      await syncNow()
+      await arrive()
 
       chooseUpload()
       await vi.waitFor(() => expect(push).toHaveBeenCalled())
@@ -399,7 +506,7 @@ describe('sync engine', () => {
       pull.mockResolvedValueOnce({ ok: false, code: 'cursor_expired', status: 410 })
       accountHas([cardRecord(makeCard({ id: 'remote' }))])
 
-      await syncNow()
+      await arrive()
 
       expect(pull).toHaveBeenLastCalledWith(0)
       expect(useSyncStore.getState().choice).not.toBeNull()
@@ -414,7 +521,7 @@ describe('sync engine', () => {
       accountHas([], 0)
       acceptPushes()
 
-      await syncNow()
+      await arrive()
 
       expect(push.mock.calls[0][0]).toHaveLength(4)
     })
@@ -508,7 +615,7 @@ describe('sync engine', () => {
       acceptPushes()
       useDeskStore.getState().setLifted(true)
 
-      await syncNow()
+      await arrive()
       expect(useAppStore.getState().data.cards[1].title).toBe('Otra')
       expect(loadSync().cursor).toBe(10)
 
@@ -525,7 +632,7 @@ describe('sync engine', () => {
       accountHas([cardRecord({ ...local, title: 'Del teléfono', updatedAt: 5 }), cardRecord({ ...other, title: 'Ya', updatedAt: 5 })], 12)
       acceptPushes()
 
-      await syncNow()
+      await arrive()
       expect(useAppStore.getState().data.cards.map((card) => card.title)).toEqual(['Local', 'Ya'])
       expect(loadSync().held.map((record) => record.id)).toEqual(['c1'])
       expect(loadSync().cursor).toBe(12)
@@ -547,7 +654,7 @@ describe('sync engine', () => {
       accountHas([cardRecord({ ...local, ink, updatedAt: 5 })], 12)
       acceptPushes()
 
-      await syncNow()
+      await arrive()
       expect(useAppStore.getState().data.cards[0]).not.toHaveProperty('ink')
       expect(loadSync().held.map((record) => record.id)).toEqual(['c1'])
 
@@ -563,7 +670,7 @@ describe('sync engine', () => {
       initSync()
       accountHas([cardRecord({ ...local, title: 'Del teléfono', updatedAt: 5 })], 12)
       acceptPushes()
-      await syncNow()
+      await arrive()
 
       useDeskStore.getState().closeEditor()
 
@@ -578,7 +685,7 @@ describe('sync engine', () => {
       accountHas([{ kind: 'area', id: 'a3', updatedAt: 5, deleted: true }])
       acceptPushes()
 
-      await syncNow()
+      await arrive()
 
       expect(useAppStore.getState().data.areas.map((area) => area.id)).toEqual(['a1', 'a2'])
       expect(useDeskStore.getState().areaEditor).toBeNull()
@@ -592,7 +699,7 @@ describe('sync engine', () => {
       accountHas([cardRecord(finished, 5)])
       acceptPushes()
 
-      await syncNow()
+      await arrive()
 
       const cardWins = useAppStore.getState().data.events.filter((event) => event.type === 'card' && event.cardId === 'c3')
       expect(cardWins).toHaveLength(1)

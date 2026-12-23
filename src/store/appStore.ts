@@ -9,12 +9,14 @@ import {
   loadAreaJars,
   loadArrangement,
   loadData,
+  loadFetchOnArrival,
   loadHandwriting,
   loadLanguage,
   loadPens,
   loadTheme,
   saveAreaJars,
   saveData,
+  saveFetchOnArrival,
   saveHandwriting,
   saveLanguage,
   savePens,
@@ -77,7 +79,7 @@ export interface AppState {
   jarCard: (id: string, options?: { areaId?: AreaId }) => JarVerdict
   /** Takes a Card out of the Jar, back inside its Area and on top. */
   returnCard: (id: string) => void
-  /** Import: the whole document becomes `data`, already validated (at least one Area). The device settings (language, theme, saved arrangement, Area Jars, handwriting, pens) stay. */
+  /** Import: the whole document becomes `data`, already validated (at least one Area). The device settings (language, theme, saved arrangement, Area Jars, handwriting, pens, fetch on arrival) stay. */
   replaceData: (data: MtfData) => void
 
   /** A new Area in the first free slot, in the first unused color. `name` is the provisional name, already translated. Returns its id. */
@@ -113,6 +115,10 @@ export interface AppState {
   choosePen: (index: Pens['chosen']) => void
   /** Changes a pen's color or width; Tinta's color stays `null`. Strokes already drawn keep their own style. */
   editPen: (index: Pens['chosen'], patch: Partial<InkStyle>) => void
+
+  /** "Traer lo nuevo al entrar" (#57): a device setting, like the theme. Off, an arrival only sends (`sync/engine.ts`). */
+  fetchOnArrival: boolean
+  setFetchOnArrival: (on: boolean) => void
 }
 
 /** Brings `events` in line with a Card that just changed. */
@@ -227,6 +233,11 @@ export function createAppStore() {
         const pens: Pens = { ...current, pens: current.pens.with(index, pen) as Pens['pens'] }
         set({ pens })
         savePens(pens)
+      },
+      fetchOnArrival: loadFetchOnArrival(),
+      setFetchOnArrival: (fetchOnArrival) => {
+        set({ fetchOnArrival })
+        saveFetchOnArrival(fetchOnArrival)
       },
 
       ensureDefaultAreas: () =>

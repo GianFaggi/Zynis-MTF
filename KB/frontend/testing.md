@@ -18,6 +18,15 @@ Set up in change 1. Conventions follow Zynis Pulse, plus Playwright for gestures
 
 jsdom has no layout and no real pointer gestures: never try to test dragging or zooming there. Test the pure functions behind them instead (screen ↔ world conversion, nearest Area, Jar hit test, tidy layout).
 
+## Who runs the tests
+
+Every change writes or updates its tests, and **CI verifies them** on the PR (`check`, and `check-api` when `api/` changes); both are required to merge ([Merge gate](#merge-gate)). Claude does not run the suites locally unless the user asks (decided 2026-12-23). Locally it runs only lint and both builds (web and API), which also check the types of the test files, and fixes or reports any warning (CLAUDE.md, Rules).
+
+What follows from it:
+- A test is "written, not run" until the PR's CI is green; nobody reports it as passing before that.
+- The OpenSpec change is archived before the PR, so before CI has run. If CI fails, the fix goes on the same branch, and the archived specs only change if the behavior does.
+- The local commands below still work, for whoever wants to run them.
+
 ## Conventions
 
 - **Co-located tests**: `foo.ts` → `foo.test.ts`, `Foo.tsx` → `Foo.test.tsx`
@@ -186,9 +195,11 @@ Two workflows, two jobs, both required by the merge gate. They run in parallel, 
 
 - **Both projects.** `mockSyncApi(page, pull)` routes the API like `mockApi` (preflights, CORS, `/health`), answers the renewal, every push with `{}`, and each pull with `pull(after)`, which may await a **gate** the test opens, to hold the pull back. `openSignedIn(page, data, sync)` seeds `mtf_data`, `mtf_session` and `mtf_sync` (a device that already synced, unless given) and reloads.
 - Covered: a signed-in launch shows the Desk at once while the pull is held, and the paper plane appears after 2 s and goes when it answers; a pull answered while a Card is lifted (mouse on desktop, press and hold through `Touch.send` on the phone, so the finger stays down while the gate opens) changes neither Card until the drop, with the lifted Card still under the pointer, then both apply; the first sign-in dialog with neither button focused nor styled apart, closing it pushes nothing and it comes back on the next launch, Usar el de la cuenta replaces the Desk and Settings then recovers the previous one.
+- **Coming back after idling** (#57), in both projects: signed in with nothing pending, `page.clock.install()` before the first `goto` and `page.clock.runFor('03:00')` make 3 minutes pass with no request; then a mouse move (desktop) or a tap on empty paper (phone) brings the other device's change.
+- **"Traer lo nuevo al entrar" off** (#57), in both projects: set to No in Settings, a reload makes no pull and leaves the Desk as it was; Sincronizar ahora then brings the other device's change.
 - `e2e/offline.spec.ts` adds the request checks with and without a session (hiding and showing by redefining `document.visibilityState`).
 
-The sync unit tests: the pure modules (`records`, `outbox`, `merge`, `normalize`, `firstSignIn`, `relativeTime`) take plain data; `syncApi.test.ts` stubs `fetch` (chunks under 512 KB, `keepalive` up to 60 KB, pages until `more` is false, one renewal on a 401); `engine.test.ts` drives the real stores with `syncApi` mocked and fake timers for the backoff, and calls `resetSyncEngine()` before each test, since the engine keeps module state; `triggers.test.ts` mocks the engine and `wakeApi`, with fake timers for the idle and keep-awake timers. `resetStores()` also resets `syncStore`. Backend: `SyncTests`, `SyncRateLimitTests` and the preflight age in `CorsTests` ([KB/backend/api.md](../backend/api.md#sync)).
+The sync unit tests: the pure modules (`records`, `outbox`, `merge`, `normalize`, `firstSignIn`, `relativeTime`) take plain data; `syncApi.test.ts` stubs `fetch` (chunks under 512 KB, `keepalive` up to 60 KB, pages until `more` is false, one renewal on a 401); `engine.test.ts` drives the real stores with `syncApi` mocked and fake timers for the backoff, and calls `resetSyncEngine()` before each test, since the engine keeps module state; `triggers.test.ts` mocks the engine and `wakeApi`, with fake timers for the clock that tells idleness, the idle send and the keep-awake; a pointer move is a `MouseEvent('pointermove', { screenX, screenY })`, and `vi.getTimerCount()` checks that nothing runs with nothing pending (#57). `resetStores()` also resets `syncStore`. Backend: `SyncTests`, `SyncRateLimitTests` and the preflight age in `CorsTests` ([KB/backend/api.md](../backend/api.md#sync)).
 
 ### `check-api` (backend, #36)
 
