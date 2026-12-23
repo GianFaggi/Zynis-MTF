@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { MtfData, SyncRecord, SyncState } from '../src/types/index.ts'
-import { AREAS, Touch, card, center, deskCard, storedData, waitForDesk } from './helpers.ts'
+import { AREAS, Touch, card, center, deskCard, emptyPaper, storedData, waitForDesk } from './helpers.ts'
 
 // Sync in a real browser (#37). The API is mocked with `page.route` at its own address, which the
 // production build calls; nothing here reaches a real server.
@@ -93,6 +93,59 @@ test('a signed-in launch shows the Desk at once while the server has not answere
   await expect(page.getByRole('img', { name: 'Sincronizando…' })).toBeVisible()
   held.open()
   await expect(page.getByRole('img', { name: 'Sincronizando…' })).toBeHidden()
+})
+
+const noChanges = (): PullAnswer => ({ records: [], next: 10, more: false })
+
+test('coming back after idling with nothing pending brings the other device\'s changes (#57)', async ({ page, isMobile }) => {
+  let answer = noChanges
+  await page.clock.install()
+  const requests = await mockSyncApi(page, () => answer())
+  const pulls = () => requests.filter((r) => r.path === '/api/sync/pull').length
+  await openSignedIn(page, { cards: [other] })
+  await expect.poll(pulls).toBe(1)
+  await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('mtf_sync')!).lastSyncAt)).not.toBeNull()
+  const before = requests.length
+
+  // Nobody touches MTF for 3 minutes: no request at all, and no change is shown yet.
+  answer = remoteChanges
+  await page.clock.runFor('03:00')
+  expect(requests.length).toBe(before)
+  expect(await titleOf(page, 'other')).toBe('Otra')
+
+  const paper = await emptyPaper(page)
+  if (isMobile) await page.touchscreen.tap(paper.x, paper.y)
+  else await page.mouse.move(paper.x, paper.y)
+
+  await expect(deskCard(page, 'other')).toContainText('Otra, del teléfono')
+  expect(pulls()).toBe(2)
+})
+
+test('with "Traer lo nuevo al entrar" off, only Sincronizar ahora fetches (#57)', async ({ page }) => {
+  let answer = noChanges
+  const requests = await mockSyncApi(page, () => answer())
+  const pulls = () => requests.filter((r) => r.path === '/api/sync/pull').length
+  const settings = page.getByRole('dialog', { name: 'Ajustes' })
+  const option = settings.getByRole('group', { name: 'Traer lo nuevo al entrar' })
+  await openSignedIn(page, { cards: [other] })
+  await expect.poll(pulls).toBe(1)
+
+  await page.getByRole('button', { name: 'Ajustes' }).click()
+  await option.getByRole('button', { name: 'No' }).click()
+  await expect(settings.getByText('Lo de tus otros dispositivos llega cuando tocás')).toBeVisible()
+
+  answer = remoteChanges
+  await page.reload()
+  await waitForDesk(page)
+  await page.waitForTimeout(600)
+  expect(pulls()).toBe(1)
+  expect(await titleOf(page, 'other')).toBe('Otra')
+
+  await page.getByRole('button', { name: 'Ajustes' }).click()
+  await expect(option.getByRole('button', { name: 'No' })).toHaveAttribute('aria-pressed', 'true')
+  await settings.getByRole('button', { name: 'Sincronizar ahora' }).click()
+  await expect.poll(() => titleOf(page, 'other')).toBe('Otra, del teléfono')
+  expect(pulls()).toBe(2)
 })
 
 test.describe('desktop', () => {

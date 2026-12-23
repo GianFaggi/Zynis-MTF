@@ -13,10 +13,10 @@ Scaffolded in change 1 with `npm create vite@latest` (`react-ts` template). `pac
 |---|---|---|
 | react, react-dom | 19.3.0 | |
 | typescript | 6.0.3 | `~6.0.2` range; `strict` is on by default since TS 6 |
-| vite | 8.3.4 | newest major; vite-plugin-pwa 2.x supports `^8` |
+| vite | 8.4.5 | newest major; vite-plugin-pwa 2.x supports `^8` |
 | @vitejs/plugin-react | 6.1.2 | |
-| eslint | 10.12.0 | flat config in `eslint.config.js` |
-| typescript-eslint | 8.71.1 | supports TS `<6.1` |
+| eslint | 10.17.0 | flat config in `eslint.config.js` |
+| typescript-eslint | 8.77.0 | supports TS `<6.1` |
 | eslint-plugin-react-hooks | 7.1.1 | |
 | eslint-plugin-react-refresh | 0.5.7 | |
 | tailwindcss, @tailwindcss/vite | 4.3.3 | |
@@ -85,6 +85,16 @@ Node: 24 locally, 22 in CI.
 
 ## Package manager
 - **npm** — `package-lock.json` is the only lockfile; CI uses `npm ci`. The user's shell aliases `npm` to `pnpm`, so always run `command npm …`. Do not commit `pnpm-lock.yaml` or `yarn.lock`.
+
+### Known vulnerabilities
+
+Checked at the end of every `/opsx:apply` (CLAUDE.md, Rules). `npm audit fix` updates only `package-lock.json`, within the ranges of `package.json`. The API's packages are clean; its build also warns about them (`NU1901`–`NU1904`, [KB/backend/api.md](../backend/api.md#running-it-locally)).
+
+Open since 2026-12-23, 4 moderate entries with one cause:
+
+| Package | Comes from | Why it stays |
+|---|---|---|
+| `glob` 11.1.0, `minimatch` 10.2.6 | `vite-plugin-pwa` 2.0.0 (the latest) → `workbox-build` 7.4.1 (the latest), which asks for `glob ^11` | They run only during the build, over MTF's own file patterns, and are not shipped to the browser. `npm audit fix --force` would **downgrade** `vite-plugin-pwa` to 1.1.0, and an `overrides` to newer majors could break the precache list, which is what makes MTF open offline. Goes away when `workbox-build` updates `glob` |
 
 ## Deployment
 - **MVP: Vercel** — static hosting, zero-config deploy for Vite (Vercel project `zynis-mtf`, production branch `main`, a preview per PR)

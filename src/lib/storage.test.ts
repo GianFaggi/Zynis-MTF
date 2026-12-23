@@ -5,6 +5,7 @@ import {
   AREA_JARS_KEY,
   ARRANGEMENT_KEY,
   DATA_KEY,
+  FETCH_ON_ARRIVAL_KEY,
   HANDWRITING_KEY,
   PENS_KEY,
   INSTALL_NUDGE_SEEN_KEY,
@@ -27,6 +28,7 @@ import {
   loadArrangement,
   loadData,
   clearSession,
+  loadFetchOnArrival,
   loadHandwriting,
   loadPens,
   loadInstallNudgeSeen,
@@ -39,6 +41,7 @@ import {
   saveAreaJars,
   saveArrangement,
   saveData,
+  saveFetchOnArrival,
   saveHandwriting,
   savePens,
   saveInstallNudgeSeen,
@@ -415,6 +418,33 @@ describe('Handwriting setting', () => {
     })
     expect(() => loadHandwriting()).not.toThrow()
     expect(loadHandwriting()).toBe(false)
+  })
+})
+
+describe('Fetch on arrival setting (#57)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it("is on unless '0' is stored", () => {
+    expect(loadFetchOnArrival()).toBe(true)
+    saveFetchOnArrival(false)
+    expect(localStorage.getItem(FETCH_ON_ARRIVAL_KEY)).toBe('0')
+    expect(loadFetchOnArrival()).toBe(false)
+    saveFetchOnArrival(true)
+    expect(localStorage.getItem(FETCH_ON_ARRIVAL_KEY)).toBe('1')
+    expect(loadFetchOnArrival()).toBe(true)
+    localStorage.setItem(FETCH_ON_ARRIVAL_KEY, 'false')
+    expect(loadFetchOnArrival()).toBe(true)
+  })
+
+  it('reads as on when storage refuses to read, without throwing', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    localStorage.setItem(FETCH_ON_ARRIVAL_KEY, '0')
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError')
+    })
+    expect(loadFetchOnArrival()).toBe(true)
   })
 })
 

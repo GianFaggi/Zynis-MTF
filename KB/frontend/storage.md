@@ -118,6 +118,7 @@ interface MtfData {         // the whole `mtf_data` document
 | `mtf_data_replaced_<epochMs>` | `MtfData` as JSON: this device's Desk, kept just before "Usar el de la cuenta" replaced it, for "Recuperar el escritorio anterior". At most one: writing a new copy removes the older ones. Removed by a recovery, and at launch once older than 30 days. Restored through `upgradeDocument()`, so a copy made by an older version still opens. Not part of `mtf_data` or the Backup | #37 |
 | `mtf_handwriting` | `'1'` while "Escritura a mano" is on, `'0'` once turned off; missing or anything else reads as off. It only offers the handwriting box: handwriting a Card already has always shows. A device setting, not part of `mtf_data` or the Backup, not synced; an Import leaves it alone. **No schema bump** | #47 |
 | `mtf_pens` | `Pens` as JSON: `{ chosen, pens }`, the handwriting box's four pens (`InkStyle`s) and the index (0–3) of the chosen one. Missing, invalid JSON or malformed in any part (not four pens, a width that is not an integer 1–40, pens 2–4 without a `#rrggbb` color, `chosen` out of range) reads as the defaults (`DEFAULT_PENS`: Tinta, `#3a78c2`, `#d0443a`, `#2f9a5e`, all Medio, Tinta chosen). Tinta's color is read as `null` whatever is stored. Written on each choose or edit. A device setting, not part of `mtf_data` or the Backup, not synced; an Import leaves it alone. **No schema bump** | #51 |
+| `mtf_fetch_on_arrival` | `'0'` while "Traer lo nuevo al entrar" is off, `'1'` once turned back on; missing or anything else reads as **on** (the default, the reverse of `mtf_handwriting`). Off, an arrival only sends what is pending ([architecture.md](architecture.md#sync-37)). A device setting, not part of `mtf_data` or the Backup, not synced; an Import and a sign-out leave it alone. **No schema bump** | #57 |
 
 ## Storage layer API (`src/lib/storage.ts`)
 
@@ -141,6 +142,8 @@ interface MtfData {         // the whole `mtf_data` document
 | `saveHandwriting(on)` | Writes `'1'` or `'0'` |
 | `loadPens(): Pens` | `DEFAULT_PENS` when unset, damaged in any part, or storage refuses to read; never throws. Tinta's color always `null`, colors lowercased |
 | `savePens(pens)` | Writes the four pens and the chosen one |
+| `loadFetchOnArrival(): boolean` | `false` only when `mtf_fetch_on_arrival` is `'0'`; `true` when unset, `'1'`, anything else, or storage refuses to read |
+| `saveFetchOnArrival(on)` | Writes `'1'` or `'0'` |
 | `loadSession(): StoredSession \| null` | `null` when unset, damaged or storage refuses to read: signed out, never a crash |
 | `saveSession(session)` | Writes `{ refreshToken, email }`, replacing the previous session |
 | `clearSession()` | Removes `mtf_session`; never throws |
@@ -171,7 +174,7 @@ A **Backup** is one JSON file, `mtf-backup-YYYY-MM-DD.json` (local date of the e
 }
 ```
 
-- `data.schemaVersion` is the only version number. Device settings (`mtf_language`, `mtf_theme`, `mtf_welcome_placed`, `mtf_install_nudge_seen`, `mtf_arrangement`, `mtf_area_jars`, `mtf_handwriting`, `mtf_pens`, plus the device keys `mtf_session` and `mtf_sync`) are never in the file, and an Import leaves them as they were. Pretty-printed with 2 spaces.
+- `data.schemaVersion` is the only version number. Device settings (`mtf_language`, `mtf_theme`, `mtf_welcome_placed`, `mtf_install_nudge_seen`, `mtf_arrangement`, `mtf_area_jars`, `mtf_handwriting`, `mtf_pens`, `mtf_fetch_on_arrival`, plus the device keys `mtf_session` and `mtf_sync`) are never in the file, and an Import leaves them as they were. Pretty-printed with 2 spaces.
 - The pure functions live in `src/backup/backup.ts`: `backupFileName(date)`, `makeBackup(data, now)` and `readBackup(text)`. `src/backup/validate.ts` (`isValidData`) checks the entities; `src/backup/deliver.ts` shares or downloads the file.
 - **Reading a Backup** (`readBackup`) is stricter than `loadData()`, because the file comes from outside:
   - **not a Backup**: longer than 5 MB, not JSON, not an object, or `format !== 'mtf-backup'`

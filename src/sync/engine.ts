@@ -17,7 +17,8 @@ import { useSyncStore } from './syncStore'
 
 // The only sync module with side effects (#37, design D4, D6, D8, D11, D12, D13): it records what
 // changes in `appStore`, runs arrivals and leave sends one at a time, retries with a growing wait,
-// holds fetched changes during a drag or an edit, and runs the first sign-in rule. The decisions
+// holds fetched changes during a drag or an edit, runs the first sign-in rule, and decides whether an
+// arrival fetches ("Traer lo nuevo al entrar", #57). The decisions
 // themselves are the pure functions it calls. Nothing here sends a request without a session.
 
 /** Waits before each retry after a failure; then sync stops until the next trigger. Never a loop. */
@@ -99,7 +100,16 @@ export function resetSyncEngine(): void {
   useSyncStore.setState({ syncing: false, lastSyncAt: null, pendingCount: 0, choice: null, replacedUntil: null })
 }
 
-/** Arriving: fetch and merge what changed in the Account, then send what is pending here. */
+/**
+ * Arriving at MTF: a full sync. With "Traer lo nuevo al entrar" off it only sends what is pending, except
+ * until this device's first sync with the Account is done, or while this Desk waits to become the Account's.
+ */
+export function arrive(): Promise<void> {
+  const synced = state.owner === email() && state.claim === null
+  return synced && !useAppStore.getState().fetchOnArrival ? pushPending() : syncNow()
+}
+
+/** A full sync: fetch and merge what changed in the Account, then send what is pending here. */
 export function syncNow(): Promise<void> {
   return run('arrive')
 }
@@ -110,7 +120,7 @@ export function leave({ closing = false }: { closing?: boolean } = {}): Promise<
   return run(closing ? 'close' : 'leave')
 }
 
-/** The connection came back: send what is pending. */
+/** Send what is pending: the connection came back, or an arrival that does not fetch. */
 export function pushPending(): Promise<void> {
   if (!hasPending()) return Promise.resolve()
   return run('push')
@@ -223,7 +233,7 @@ async function perform(trigger: Trigger): Promise<void> {
   if (!me) return
   useSyncStore.setState({ syncing: true })
   try {
-    const failure = trigger === 'arrive' ? await arrive(me) : await send(me, trigger)
+    const failure = trigger === 'arrive' ? await fetchAndSend(me) : await send(me, trigger)
     if (failure) retryLater(failure, trigger)
   } finally {
     useSyncStore.setState({ syncing: false })
@@ -242,7 +252,7 @@ function retryLater(failure: Failure, trigger: Trigger): void {
   retryTimer = setTimeout(() => void run(trigger === 'close' ? 'leave' : trigger, { retry: true }), delay)
 }
 
-async function arrive(me: string): Promise<Failure | undefined> {
+async function fetchAndSend(me: string): Promise<Failure | undefined> {
   if (useSyncStore.getState().choice) return undefined
   if (state.claim !== null) return claim(me)
   if (state.owner !== me) return firstSignInFlow(me)

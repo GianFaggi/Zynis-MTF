@@ -196,6 +196,8 @@ export const es = {
   syncPending: (n: number) =>
     n === 1 ? '1 cambio se sube en la próxima sincronización.' : `${n} cambios se suben en la próxima sincronización.`,
   syncNow: 'Sincronizar ahora',
+  fetchOnArrival: 'Traer lo nuevo al entrar',
+  fetchOnArrivalOff: 'Lo de tus otros dispositivos llega cuando tocás «Sincronizar ahora». Lo que escribís acá se sigue subiendo.',
   syncRecover: 'Recuperar el escritorio anterior',
   syncRecoverNote: (date: string) => `Guardamos tu escritorio anterior antes de usar el de la cuenta. Podés recuperarlo hasta el ${date}.`,
   syncRecovered: 'Volvió tu escritorio anterior',

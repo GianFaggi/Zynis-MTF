@@ -42,7 +42,8 @@ rules:
   specs:
     - Win counting is positive only; no requirement may penalize inactivity.
   tasks:
-    - Include tasks to update the affected KBs and to keep tests green.
+    - Include tasks to update the affected KBs and to write or update the tests of what changes.
+    - Tests are verified in CI, not locally. A task is verified by its tests being written, never by a local test run; do not add tasks that run the suites.
     - Include Playwright tasks for any change to drag, pan, zoom or the Jar.
     - Include a task to add or update the matching aprendizaje/ note when a new tool is introduced.
 
@@ -50,4 +51,6 @@ operations:
   apply:
     guidance:
       - Never commit, push or open PRs; the user does that.
-      - Run `npm test` (and `npm run test:e2e` when gestures changed, `dotnet test api/Mtf.slnx` when api/ changed) before marking the last task done.
+      - Write or update the tests of each task, but do not run the suites (`npm test`, `npm run test:e2e`, `dotnet test`) unless the user asks; CI runs them on the PR. Report them as written, not run.
+      - Before marking the last task done, run `npm run lint`, `npm run build` and `dotnet build api/Mtf.slnx --no-incremental`, whichever side changed. Fix simple warnings directly; report complex ones to the user instead of starting them; never silence one without their OK.
+      - Then, as the last step, check the packages for known vulnerabilities (`npm audit` and `dotnet list api/Mtf.slnx package --vulnerable --include-transitive`). Apply `npm audit fix` and patch or minor updates directly, never `--force`; report majors, downgrades and overrides first; update the list in KB/frontend/stack.md (Known vulnerabilities) and tell the user the result.
