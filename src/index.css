@@ -325,6 +325,23 @@
 }
 
 /*
+  A Card's shadows in layers, so they never replace each other: an ink ring (search hit,
+  highlighted group, chosen), the sheets of a Purpose, and the paper or lifted shadow.
+*/
+@utility card-shadow {
+  box-shadow: var(--card-ring, 0 0 #0000), var(--card-sheets, 0 0 #0000), var(--card-drop, var(--shadow-paper));
+}
+
+/* A Purpose (#56): outlined in its group's clip color (`--clip`), with two more sheets showing under the Card. */
+@utility card-stack {
+  border-width: 2px;
+  border-color: var(--clip);
+  --sheet-edge: color-mix(in oklab, var(--clip) 60%, var(--color-sheet));
+  --card-sheets:
+    5px 5px 0 -1px var(--color-sheet), 5px 5px 0 0 var(--sheet-edge), 10px 10px 0 -1px var(--color-sheet), 10px 10px 0 0 var(--sheet-edge);
+}
+
+/*
   A finished Card: the Area tint warmed with the accent, an accent border and a soft
   halo. The halo is a pseudo-element, so it never fights the Card's own shadows (lifted,
   search hit) or the ink focus ring.

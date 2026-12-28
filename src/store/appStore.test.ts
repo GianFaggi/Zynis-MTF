@@ -725,6 +725,187 @@ describe('The Jar', () => {
   })
 })
 
+describe('Joining Cards (#56)', () => {
+  const center = { x: 1600, y: 600 }
+  const purposeOf = (store: ReturnType<typeof createAppStore>, id: string) => cardIn(store, id)!.purposeId
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+
+  it('joinCards with a name writes the Purpose at the point, counts one note and joins the Cards, in one save', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(9000)
+    const pasajes = makeCard({ id: 'pasajes', areaId: 'a1', title: 'Pasajes', position: { x: 300, y: 400, z: 4 } })
+    const store = storeWith([pasajes, makeCard({ id: 'hotel', areaId: 'a2', title: 'Hotel' })])
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+
+    const id = store.getState().joinCards(['pasajes', 'hotel'], { title: 'Viaje a Chile', point: center })!
+    const purpose = cardIn(store, id)!
+    expect(purpose).toMatchObject({ title: 'Viaje a Chile', areaId: 'a2', items: [], jarredAt: null, updatedAt: 9000 })
+    expect(purpose.position).toMatchObject({ x: center.x - CARD_WIDTH / 2, z: 5 })
+    expect(purpose.clipColor).toBeDefined()
+    expect(cardIn(store, 'pasajes')).toEqual({ ...pasajes, purposeId: id, updatedAt: 9000 })
+    expect(purposeOf(store, 'hotel')).toBe(id)
+    expect(store.getState().data.events.map((event) => [event.type, event.cardId, event.areaId])).toEqual([['note', id, 'a2']])
+    expect(setItem.mock.calls.filter(([key]) => key === DATA_KEY)).toHaveLength(1)
+    expect(storedData().cards.map((card) => card.purposeId)).toEqual([id, id, undefined])
+  })
+
+  it('joinCards to an existing Card creates nothing and counts no note; a new group gets a color', () => {
+    const store = storeWith([makeCard({ id: 'viaje', title: 'Viaje' }), makeCard({ id: 'hotel', title: 'Hotel' })])
+    expect(store.getState().joinCards(['viaje', 'hotel'], 'viaje')).toBe('viaje')
+    const { cards, events } = store.getState().data
+    expect(cards).toHaveLength(2)
+    expect(events).toEqual([])
+    expect(purposeOf(store, 'hotel')).toBe('viaje')
+    expect(cardIn(store, 'viaje')).not.toHaveProperty('purposeId')
+    expect(cardIn(store, 'viaje')!.clipColor).toBeDefined()
+  })
+
+  it('a group that has its color keeps it, and Cards already right are not written', () => {
+    const viaje = makeCard({ id: 'viaje', title: 'Viaje', clipColor: 'rose' })
+    const hotel = makeCard({ id: 'hotel', title: 'Hotel', purposeId: 'viaje' })
+    const store = storeWith([viaje, hotel, makeCard({ id: 'auto', title: 'Auto' })])
+    store.getState().joinCards(['hotel', 'auto'], 'viaje')
+    expect(cardIn(store, 'viaje')).toEqual(viaje)
+    expect(cardIn(store, 'hotel')).toEqual(hotel)
+    expect(purposeOf(store, 'auto')).toBe('viaje')
+  })
+
+  it('a Purpose that is not kept brings its Cards along, one in the Jar included', () => {
+    const store = storeWith([
+      makeCard({ id: 'viaje', title: 'Viaje', clipColor: 'rose' }),
+      makeCard({ id: 'hotel', title: 'Hotel', purposeId: 'viaje' }),
+      makeCard({ id: 'navidad', title: 'Navidad', clipColor: 'teal' }),
+      makeCard({ id: 'regalos', title: 'Regalos', purposeId: 'navidad', jarredAt: 5 }),
+    ])
+    store.getState().joinCards(['viaje', 'navidad'], 'viaje')
+    expect(['viaje', 'hotel', 'navidad', 'regalos'].map((id) => purposeOf(store, id))).toEqual([undefined, 'viaje', 'viaje', 'viaje'])
+    expect(cardIn(store, 'regalos')!.jarredAt).toBe(5)
+  })
+
+  it('joinCards to a missing Card writes nothing', () => {
+    const store = storeWith([makeCard({ id: 'hotel', title: 'Hotel' })])
+    const before = store.getState().data
+    expect(store.getState().joinCards(['hotel'], 'gone')).toBeUndefined()
+    expect(store.getState().data).toBe(before)
+  })
+
+  it('unjoinCard leaves no field behind and touches no other Card; a loose Card writes nothing', () => {
+    const viaje = makeCard({ id: 'viaje', title: 'Viaje', clipColor: 'rose' })
+    const store = storeWith([viaje, makeCard({ id: 'hotel', areaId: 'a2', title: 'Hotel', purposeId: 'viaje', position: { x: 1300, y: 500 } })])
+    store.getState().unjoinCard('hotel')
+    expect(cardIn(store, 'hotel')).not.toHaveProperty('purposeId')
+    expect(cardIn(store, 'hotel')).toMatchObject({ areaId: 'a2', position: { x: 1300, y: 500 } })
+    expect(cardIn(store, 'viaje')).toEqual(viaje)
+
+    const before = store.getState().data
+    store.getState().unjoinCard('hotel')
+    expect(store.getState().data).toBe(before)
+  })
+
+  it('deleting a Purpose, or closing it empty, leaves its Cards untouched', () => {
+    const hotel = makeCard({ id: 'hotel', title: 'Hotel', purposeId: 'viaje' })
+    const store = storeWith([makeCard({ id: 'viaje', title: 'Viaje' }), hotel])
+    store.getState().deleteCard('viaje')
+    expect(store.getState().data.cards).toEqual([hotel])
+
+    const emptied = storeWith([makeCard({ id: 'viaje' }), hotel])
+    emptied.getState().closeCard('viaje')
+    expect(emptied.getState().data.cards).toEqual([hotel])
+  })
+})
+
+describe('The Jar with a group (#56)', () => {
+  const bread = (done: boolean) => [makeItem({ id: 'pan', text: 'Pan', done })]
+  /** A Purpose in Recordar with a Card in each of the other Areas; Hotel has one Item. */
+  const group = (hotelDone = true) => [
+    makeCard({ id: 'viaje', areaId: 'a3', title: 'Viaje' }),
+    makeCard({ id: 'pasajes', areaId: 'a1', title: 'Pasajes', purposeId: 'viaje' }),
+    makeCard({ id: 'hotel', areaId: 'a2', title: 'Hotel', purposeId: 'viaje', items: bread(hotelDone) }),
+  ]
+  const jarred = (store: ReturnType<typeof createAppStore>) => store.getState().data.cards.map((card) => card.jarredAt)
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+
+  it('jarCard on a Purpose takes the whole group, with one Card Win each, in one save', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(9000)
+    const store = storeWith(group())
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+
+    expect(store.getState().jarCard('viaje')).toEqual({ ok: true })
+    expect(jarred(store)).toEqual([9000, 9000, 9000])
+    expect(store.getState().data.events.map((event) => [event.type, event.cardId, event.areaId])).toEqual([
+      ['card', 'viaje', 'a3'],
+      ['card', 'pasajes', 'a1'],
+      ['card', 'hotel', 'a2'],
+    ])
+    expect(setItem.mock.calls.filter(([key]) => key === DATA_KEY)).toHaveLength(1)
+  })
+
+  it("another Area's Jar moves only the Purpose there", () => {
+    const store = storeWith(group())
+    store.getState().jarCard('viaje', { areaId: 'a1' })
+    expect(store.getState().data.cards.map((card) => card.areaId)).toEqual(['a1', 'a1', 'a2'])
+  })
+
+  it('a Card already in the Jar keeps its moment and gets no second Win', () => {
+    const [viaje, pasajes, hotel] = group()
+    const store = storeWith([viaje, { ...pasajes, jarredAt: 5 }, hotel])
+    store.getState().jarCard('viaje')
+    expect(cardIn(store, 'pasajes')!.jarredAt).toBe(5)
+    expect(store.getState().data.events.map((event) => event.cardId)).toEqual(['viaje', 'hotel'])
+  })
+
+  it('refuses the group for an Item left in any of its Cards, and writes nothing', () => {
+    const store = storeWith(group(false))
+    const before = store.getState().data
+    expect(store.getState().jarCard('viaje')).toEqual({ ok: false, pending: 1 })
+    expect(store.getState().data).toBe(before)
+  })
+
+  it('a joined Card goes in and comes out alone', () => {
+    const store = storeWith(group())
+    store.getState().jarCard('hotel')
+    expect(jarred(store).map((at) => at !== null)).toEqual([false, false, true])
+    store.getState().returnCard('hotel')
+    expect(jarred(store)).toEqual([null, null, null])
+    expect(cardIn(store, 'hotel')!.purposeId).toBe('viaje')
+  })
+
+  it('returnCard on a Purpose brings everyone back to their own Area, still joined, the Purpose on top', () => {
+    const store = storeWith(group())
+    store.getState().toggleItem('hotel', 'pan')
+    store.getState().toggleItem('hotel', 'pan')
+    store.getState().jarCard('viaje')
+    store.getState().returnCard('viaje')
+
+    const { cards, events } = store.getState().data
+    expect(cards.map((card) => [card.areaId, card.jarredAt, card.purposeId])).toEqual([
+      ['a3', null, undefined],
+      ['a1', null, 'viaje'],
+      ['a2', null, 'viaje'],
+    ])
+    expect(Math.max(...cards.map((card) => card.position.z))).toBe(cards[0].position.z)
+    // Like a single Card: only the one finished by its Items keeps its Card Win.
+    expect(events.filter((event) => event.type === 'card').map((event) => event.cardId)).toEqual(['hotel'])
+  })
+
+  it('returnCard ignores a Card whose Purpose is in the Jar too', () => {
+    const store = storeWith(group())
+    store.getState().jarCard('viaje')
+    const before = store.getState().data
+    store.getState().returnCard('hotel')
+    expect(store.getState().data).toBe(before)
+  })
+})
+
 describe('Area actions', () => {
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 

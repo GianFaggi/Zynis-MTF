@@ -1,15 +1,17 @@
-import { Check } from 'lucide-react'
+import { Check, Paperclip } from 'lucide-react'
 import { useId, useMemo, type CSSProperties } from 'react'
 import { Button } from '../components/ui/Button'
 import { Segmented } from '../components/ui/Segmented'
 import { Sheet } from '../components/ui/Sheet'
 import { areaName } from '../desk/areas'
-import { displayTitle, hasInk } from '../desk/cardText'
+import { cardName } from '../desk/cardText'
 import { useDeskStore } from '../desk/deskStore'
+import { clipColorOf } from '../desk/joins'
 import { useT, type Translate } from '../i18n'
 import { useAppStore } from '../store/appStore'
 import type { Area, Card, Language } from '../types'
 import { daysAgo } from './stats'
+import { jarEntries, type JarEntry } from './jarEntries'
 import { useWinStats } from './useWinStats'
 import { WinsChart } from './WinsChart'
 
@@ -49,13 +51,7 @@ export function MisLogros() {
   const { days, week, best, total, now } = useWinStats(areaId)
   const inJarId = useId()
 
-  const inJar = useMemo(
-    () =>
-      cards
-        .filter((card) => card.jarredAt !== null && (areaId === null || card.areaId === areaId))
-        .sort((a, b) => b.jarredAt! - a.jarredAt!),
-    [cards, areaId],
-  )
+  const inJar = useMemo(() => jarEntries(cards, areaId), [cards, areaId])
   const bestLine = best ? `${t('bestDay', weekdayName(best.start, language), best.count)} ${t('quietDays')}` : t('quietDays')
 
   return (
@@ -93,8 +89,8 @@ export function MisLogros() {
           </h3>
           {inJar.length > 0 ? (
             <ul className="flex flex-col">
-              {inJar.map((card) => (
-                <JarredCard key={card.id} card={card} area={areas.find((area) => area.id === card.areaId)} now={now} />
+              {inJar.map((entry) => (
+                <JarredEntry key={entry.card.id} entry={entry} areas={areas} now={now} />
               ))}
             </ul>
           ) : (
@@ -115,33 +111,60 @@ function Stat({ value, label, quiet }: { value: number; label: string; quiet?: b
   )
 }
 
-function JarredCard({ card, area, now }: { card: Card; area: Area | undefined; now: number }) {
+/** One entry of the Jar: a Card and, for a Purpose (#56), its Cards under it, with one Devolver for all. */
+function JarredEntry({ entry: { card, joined, purposeOnDesk }, areas, now }: { entry: JarEntry; areas: readonly Area[]; now: number }) {
   const t = useT()
+  return (
+    <li className="flex flex-col gap-2 border-t border-rule py-2.5 first:border-t-0 first:pt-0">
+      <div className="flex items-center gap-3">
+        <span aria-hidden="true" className="grid size-6 flex-none place-items-center rounded-full bg-accent-soft text-accent-ink">
+          <Check size={13} strokeWidth={3} />
+        </span>
+        <JarredCard card={card} areas={areas} now={now} purpose={purposeOnDesk} />
+        <Button
+          onClick={() => {
+            useAppStore.getState().returnCard(card.id)
+            useDeskStore.getState().showToast(t(joined.length > 0 ? 'returnedGroup' : 'returned'))
+          }}
+        >
+          {t('takeOut')}
+        </Button>
+      </div>
+      {joined.length > 0 && (
+        <ul className="ml-[11px] flex flex-col gap-2 border-l border-rule pl-6">
+          {joined.map((one) => (
+            <li key={one.id} className="flex">
+              <JarredCard card={one} areas={areas} now={now} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  )
+}
+
+/** A Card in the Jar: its name, its Area, when it went in and, when it went in alone, the Purpose it goes with. */
+function JarredCard({ card, areas, now, purpose }: { card: Card; areas: readonly Area[]; now: number; purpose?: Card }) {
+  const t = useT()
+  const area = areas.find((candidate) => candidate.id === card.areaId)
   const when = relativeDay(card.jarredAt!, now, t)
 
   return (
-    <li
-      style={area ? ({ '--b': `var(--color-${area.color})` } as CSSProperties) : undefined}
-      className="flex items-center gap-3 border-t border-rule py-2.5 first:border-t-0 first:pt-0"
-    >
-      <span aria-hidden="true" className="grid size-6 flex-none place-items-center rounded-full bg-accent-soft text-accent-ink">
-        <Check size={13} strokeWidth={3} />
+    <span className="flex min-w-0 flex-1 flex-col" style={area ? ({ '--b': `var(--color-${area.color})` } as CSSProperties) : undefined}>
+      <b className="font-semibold [overflow-wrap:anywhere]">{cardName(card, t)}</b>
+      <span className="flex items-center gap-1.5 text-[12.5px] text-pencil">
+        {area && <i aria-hidden="true" className="size-[7px] rounded-full bg-(--b)" />}
+        {area ? `${areaName(area, t)} · ${when}` : when}
       </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <b className="font-semibold [overflow-wrap:anywhere]">{displayTitle(card) || t(hasInk(card) ? 'handwriting' : 'card')}</b>
-        <span className="flex items-center gap-1.5 text-[12.5px] text-pencil">
-          {area && <i aria-hidden="true" className="size-[7px] rounded-full bg-(--b)" />}
-          {area ? `${areaName(area, t)} · ${when}` : when}
+      {purpose && (
+        <span
+          className="flex items-center gap-1.5 text-[12.5px] text-pencil"
+          style={{ '--clip': `var(--color-${clipColorOf(purpose)})` } as CSSProperties}
+        >
+          <Paperclip size={12} aria-hidden="true" className="flex-none text-(--clip)" />
+          <span className="[overflow-wrap:anywhere]">{`${t('goesWith')} ${cardName(purpose, t)}`}</span>
         </span>
-      </span>
-      <Button
-        onClick={() => {
-          useAppStore.getState().returnCard(card.id)
-          useDeskStore.getState().showToast(t('returned'))
-        }}
-      >
-        {t('takeOut')}
-      </Button>
-    </li>
+      )}
+    </span>
   )
 }

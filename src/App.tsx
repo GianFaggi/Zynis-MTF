@@ -17,8 +17,12 @@ import { Dock } from './desk/Dock'
 import { useDeskStore } from './desk/deskStore'
 import { viewport } from './desk/dom'
 import { SearchBox } from './desk/SearchBox'
-import { areaView, toWorld } from './desk/geometry'
-import { showWholeDesk, welcomeCardView } from './desk/view'
+import { areaView } from './desk/geometry'
+import { GroupBar } from './desk/GroupBar'
+import { useBarShown } from './desk/groups'
+import { JoiningBar } from './desk/JoiningBar'
+import { useDeskEscape } from './desk/useDeskEscape'
+import { showWholeDesk, viewCenter, welcomeCardView } from './desk/view'
 import { languageNames, useT } from './i18n'
 import { InstallNudge } from './install/InstallNudge'
 import { InstallSection } from './install/InstallSection'
@@ -38,8 +42,7 @@ const languageOptions = (['es', 'en'] as const).map((value) => ({ value, label: 
 
 /** A new Card in the middle of the view, opened in the editor. */
 function createCardInView() {
-  const { w, h } = viewport()
-  const id = useAppStore.getState().createCard(toWorld(useDeskStore.getState().view, { x: w / 2, y: h / 2 }))
+  const id = useAppStore.getState().createCard(viewCenter())
   if (id) useDeskStore.getState().openEditor(id, { isNew: true })
 }
 
@@ -84,6 +87,8 @@ export default function App() {
   const searchOpen = useDeskStore((state) => state.searchOpen)
   const toggleSearch = useDeskStore((state) => state.toggleSearch)
   const toast = useDeskStore((state) => state.toast)
+  const joining = useDeskStore((state) => state.chosen !== null)
+  const barShown = useBarShown()
   const syncing = useSyncStore((state) => state.syncing)
   // Built here, unlike `languageOptions`: the theme names are translated.
   const themeOptions: { value: Theme; label: string }[] = [
@@ -97,6 +102,7 @@ export default function App() {
   }, [language])
   useEffect(() => applyTheme(theme), [theme])
   usePersistentStorage()
+  useDeskEscape()
 
   return (
     <main className="relative h-full overflow-hidden bg-paper">
@@ -105,7 +111,7 @@ export default function App() {
       <div className="pointer-events-none fixed top-[calc(16px+env(safe-area-inset-top,0px))] left-[calc(18px+env(safe-area-inset-left,0px))] z-10 flex items-baseline gap-2.5">
         {/* "By Zynis" is the brand: part of the heading's name, and never translated. */}
         <h1 className="font-display text-[26px] leading-none font-semibold tracking-[-0.01em] italic">
-          MTF <span className="font-ui text-[12.5px] font-medium tracking-normal text-pencil not-italic">By Zynis</span>
+          MTF <span className="font-ui text-[12.5px] font-medium tracking-normal text-pencil not-italic max-[340px]:sr-only">By Zynis</span>
         </h1>
         <p className="hidden text-[12.5px] text-pencil min-[521px]:block">
           <span aria-hidden="true" className="mr-2.5">·</span>
@@ -123,16 +129,20 @@ export default function App() {
 
       <SearchBox />
       <Dock />
-      <InstallNudge onHow={() => setSettingsOpen(true)} />
+      <JoiningBar />
+      <GroupBar />
+      <InstallNudge onHow={() => setSettingsOpen(true)} waiting={barShown} />
 
-      <button
-        type="button"
-        aria-label={t('newCard')}
-        onClick={createCardInView}
-        className="fixed right-[calc(16px+env(safe-area-inset-right,0px))] bottom-[calc(16px+env(safe-area-inset-bottom,0px))] z-10 grid size-[58px] cursor-pointer place-items-center rounded-full bg-ink text-paper shadow-[0_8px_22px_rgb(0_0_0/0.22)] hover:-translate-y-px"
-      >
-        <Plus size={24} strokeWidth={2.2} aria-hidden="true" />
-      </button>
+      {!joining && (
+        <button
+          type="button"
+          aria-label={t('newCard')}
+          onClick={createCardInView}
+          className="fixed right-[calc(16px+env(safe-area-inset-right,0px))] bottom-[calc(16px+env(safe-area-inset-bottom,0px))] z-10 grid size-[58px] cursor-pointer place-items-center rounded-full bg-ink text-paper shadow-[0_8px_22px_rgb(0_0_0/0.22)] hover:-translate-y-px"
+        >
+          <Plus size={24} strokeWidth={2.2} aria-hidden="true" />
+        </button>
+      )}
 
       <CardEditor />
       <AreaEditor />
@@ -199,7 +209,7 @@ export default function App() {
       <AccountSheet />
       <SyncChoice />
 
-      <Toast message={toast} />
+      <Toast message={toast} raised={barShown} />
     </main>
   )
 }

@@ -92,6 +92,9 @@ describe('isValidData', () => {
     ['a stroke width of 0', (doc) => Object.assign(doc.cards[0].ink!, { styles: [red, { color: null, size: 0 }] })],
     ['a stroke width above 40', (doc) => Object.assign(doc.cards[0].ink!, { styles: [red, { color: null, size: 41 }] })],
     ['a stroke width as text', (doc) => Object.assign(doc.cards[0].ink!, { styles: [red, { color: null, size: '7' }] })],
+    ['a join that is not an id', (doc) => Object.assign(doc.cards[0], { purposeId: 7 })],
+    ['a join with an empty id', (doc) => (doc.cards[0].purposeId = '')],
+    ['a clip color MTF does not know', (doc) => Object.assign(doc.cards[0], { clipColor: 'neon' })],
   ])('refuses %s', (_, change) => {
     expect(isValidData(broken(change))).toBe(false)
   })
@@ -112,6 +115,12 @@ describe('isValidData', () => {
   it('accepts stroke styles of another length than the strokes: a version without pens leaves them so', () => {
     expect(isValidData(broken((doc) => (doc.cards[0].ink!.styles = [red])))).toBe(true)
     expect(isValidData(broken((doc) => (doc.cards[0].ink!.styles = [red, red, red])))).toBe(true)
+  })
+
+  it('accepts joined Cards, also when the Purpose is not in the file (#56)', () => {
+    expect(isValidData(broken((doc) => Object.assign(doc.cards[0], { purposeId: 'c2' })))).toBe(true)
+    expect(isValidData(broken((doc) => Object.assign(doc.cards[0], { purposeId: 'gone' })))).toBe(true)
+    expect(isValidData(broken((doc) => Object.assign(doc.cards[1], { clipColor: 'plum' })))).toBe(true)
   })
 
   it('accepts every Area color, the three added in #7 included, and nothing else', () => {

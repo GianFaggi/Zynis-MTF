@@ -101,6 +101,17 @@ describe('readBackup', () => {
     expect(result.data.cards[1].ink).toEqual(ink)
   })
 
+  it('reads back joined Cards with their clip color, and loose Cards stay without either (#56)', () => {
+    const data = fullDesk()
+    data.cards[0].purposeId = 'c3'
+    data.cards[2].clipColor = 'plum'
+    const result = readBackup(makeBackup(data, exportedAt))
+    expect(result).toEqual({ ok: true, data, exportedAt: '2026-10-11T18:04:12.345Z' })
+    if (!result.ok) return
+    expect(result.data.cards[1]).not.toHaveProperty('purposeId')
+    expect(result.data.cards[1]).not.toHaveProperty('clipColor')
+  })
+
   it('keeps unknown extra fields', () => {
     const data = { ...fullDesk(), extra: 'kept' }
     expect(readBackup(makeBackup(data, exportedAt))).toMatchObject({ ok: true, data: { extra: 'kept' } })

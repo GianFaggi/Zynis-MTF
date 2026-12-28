@@ -26,6 +26,11 @@ export function pendingItems(card: Card): Item[] {
   return usableItems(card).filter((item) => !item.done)
 }
 
+/** What the interface calls a Card: its `displayTitle`, or what it holds when there is no text at all. */
+export function cardName(card: Card, t: (key: 'handwriting' | 'card') => string): string {
+  return displayTitle(card) || t(hasInk(card) ? 'handwriting' : 'card')
+}
+
 /** What names a Card when it shows one line only (far zoom, labels): its title, else its first text line, else its Items. */
 export function displayTitle(card: Card): string {
   const title = card.title.trim()

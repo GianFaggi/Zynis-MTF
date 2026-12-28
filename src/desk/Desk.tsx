@@ -7,7 +7,7 @@ import { useWinFeedback, type WinFeedback } from '../wins/feedback'
 import { Jar } from '../wins/Jar'
 import { areaJarRect, jarRect, jarTarget, type JarTarget } from '../wins/jarLayout'
 import { JarMoveSheet } from '../wins/JarMoveSheet'
-import { jarVerdict } from '../wins/rules'
+import { groupVerdict } from '../wins/rules'
 import { AreaRegion } from './AreaRegion'
 import { areaForPoint, areaName, overlapsAny, resizedRect } from './areas'
 import { DeskCard } from './DeskCard'
@@ -26,7 +26,9 @@ import {
   type Rect,
   type View,
 } from './geometry'
+import { useActiveGroup, useClips } from './groups'
 import { HOLD_MS, nextIntent, releaseOutcome, type Intent, type PointerKind } from './intent'
+import { shrinkIntoJars } from './jarFlight'
 import { welcomeCardView } from './view'
 
 // The Desk (KB/frontend/desk.md, ADR 0003): one world `div` moved with a CSS
@@ -84,6 +86,11 @@ const NO_CARDS: readonly Card[] = []
 /** A remainder that is never negative, so the grain only ever moves within one tile. */
 function mod(value: number, size: number) {
   return ((value % size) + size) % size
+}
+
+/** While Cards are being chosen (#56), nothing on the Desk is moved, resized or created. */
+function isJoining() {
+  return useDeskStore.getState().chosen !== null
 }
 
 function pointerKind(event: Event): PointerKind {
@@ -252,15 +259,15 @@ function drop(press: Press, feedback: WinFeedback, onAsk: (asking: Asking) => vo
 }
 
 /**
- * A Card released over a Jar, decided by `jarVerdict` before anything moves. Refused:
+ * A Card released over a Jar, decided by `groupVerdict` before anything moves. Refused:
  * it slides back, whichever Jar it was. Accepted by the Desk Jar or its own Area's: it
  * goes in. Accepted by another Area's Jar: `onAsk` first, and the Card waits lifted.
  */
 function dropOnJar(press: Press, card: Card, target: JarTarget, feedback: WinFeedback, onAsk: (asking: Asking) => void) {
   highlightJar(null)
-  const verdict = jarVerdict(card)
+  const verdict = groupVerdict(useAppStore.getState().data.cards, card.id)
   if (!verdict.ok) {
-    feedback.refused(verdict.pending)
+    feedback.refused(verdict.pending, verdict.elsewhere)
     return slideBack(press)
   }
   if (target.areaId !== null && target.areaId !== card.areaId) return onAsk({ press, card, areaId: target.areaId })
@@ -280,30 +287,30 @@ function slideBack(press: Press) {
 /**
  * An accepted Card shrinks into the Jar it was dropped on (an Area's, or the Desk's for
  * `areaId` null), and only then is the store written (React removes the Card). With
- * another Area's id, `jarCard` also moves it there. Under reduced motion CSS drops the
- * transitions and the outcome comes at once.
+ * another Area's id, `jarCard` also moves it there. A Purpose's Cards (#56) shrink with
+ * it: into the Desk's Jar or, from an Area Jar, each into its own Area's. Under reduced
+ * motion CSS drops the transitions and the outcome comes at once.
  */
 function intoJar(press: Press, card: Card, areaId: string | null, feedback: WinFeedback) {
-  const { element, height } = press.card!
-  const { areas } = useAppStore.getState().data
+  const { areas, cards } = useAppStore.getState().data
   const area = areas.find((candidate) => candidate.id === areaId)
-  const jar = area ? areaJarRect(area.rect) : jarRect(areas)
-  if (!jar) return settle(press)
-  const instant = prefersReducedMotion()
-  element.removeAttribute('data-lifted')
+  const deskJar = jarRect(areas)
+  const verdict = groupVerdict(cards, card.id)
+  if (!deskJar || !verdict.ok) return settle(press)
+  press.card!.element.removeAttribute('data-lifted')
 
-  // From where the Card rests (its stored place) to the middle of the Jar.
-  const toJar = {
-    x: jar.x + jar.w / 2 - (card.position.x + CARD_WIDTH / 2),
-    y: jar.y + jar.h / 2 - (card.position.y + height / 2),
+  const jarOf = (one: Card) => {
+    if (!area) return deskJar
+    const own = one.id === card.id ? area : areas.find((candidate) => candidate.id === one.areaId)
+    return own ? areaJarRect(own.rect) : deskJar
   }
-  element.setAttribute('data-into-jar', '')
-  element.style.translate = `${toJar.x}px ${toJar.y}px`
+  const undoShrink = shrinkIntoJars(verdict.group.map((one) => ({ card: one, jar: jarOf(one) })))
   setTimeout(() => {
     const jarred = useAppStore.getState().jarCard(card.id, { areaId: area?.id }).ok
+    undoShrink()
     settle(press)
     if (jarred) feedback.jarred(area?.id)
-  }, instant ? 0 : INTO_JAR_MS)
+  }, prefersReducedMotion() ? 0 : INTO_JAR_MS)
 }
 
 /**
@@ -395,6 +402,9 @@ export function Desk() {
     return (areaId: string): AreaColor => colors.get(areaId) ?? areas[0]?.color ?? 'sage'
   }, [areas])
   const jar = useMemo(() => jarRect(areas), [areas])
+  const clips = useClips()
+  const activeGroup = useActiveGroup()
+  const inActiveGroup = useMemo(() => activeGroup && new Set(activeGroup.onDesk.map((card) => card.id)), [activeGroup])
 
   // The view reaches the DOM through a subscription, never through a render.
   useLayoutEffect(() => {
@@ -434,7 +444,7 @@ export function Desk() {
           press.current = beginPress(event)
           const started = press.current
           if (started.intent === 'resize') lift(started)
-          if (started.intent === 'pending' && started.pointerType === 'touch') {
+          if (started.intent === 'pending' && started.pointerType === 'touch' && !isJoining()) {
             started.timer = setTimeout(() => {
               if (press.current !== started || started.intent !== 'pending') return
               started.held = true
@@ -451,7 +461,7 @@ export function Desk() {
 
         if (current.intent !== 'ignore') {
           const before = current.intent
-          current.intent = nextIntent({ ...current, intent: before })
+          current.intent = nextIntent({ ...current, intent: before, joining: isJoining() })
           if (before === 'pending' && current.intent === 'pan') {
             clearTimeout(current.timer)
             current.panStart = { view: useDeskStore.getState().view, movement }
@@ -487,7 +497,9 @@ export function Desk() {
           else if (current.area) dropArea(current, () => useDeskStore.getState().showToast(t('areaInTheWay')))
           else drop(current, feedback, setAsking)
         } else if (outcome === 'open' && !cancelled && current.card) {
-          useDeskStore.getState().openEditor(current.card.id)
+          const { toggleChosen, openEditor } = useDeskStore.getState()
+          if (isJoining()) toggleChosen(current.card.id)
+          else openEditor(current.card.id)
         } else if (outcome === 'label' && !cancelled) {
           const area = useAppStore.getState().data.areas.find((candidate) => candidate.id === current.labelAreaId)
           if (area) flyToArea(area)
@@ -539,6 +551,7 @@ export function Desk() {
           }
         }}
         onDoubleClick={(event) => {
+          if (isJoining()) return
           if ((event.target as Element).closest(`[data-card-id], [data-area-label], [data-area-resize], ${CONTROLS}`)) return
           const point = toWorld(useDeskStore.getState().view, { x: event.clientX, y: event.clientY })
           const id = useAppStore.getState().createCard(point)
@@ -564,7 +577,13 @@ export function Desk() {
           ))}
           {jar && <Jar rect={jar} cards={inJar} colorOf={colorOf} />}
           {onDesk.map((card) => (
-            <DeskCard key={card.id} card={card} color={colorOf(card.areaId)} />
+            <DeskCard
+              key={card.id}
+              card={card}
+              color={colorOf(card.areaId)}
+              groupMark={inActiveGroup ? (inActiveGroup.has(card.id) ? 'in' : 'dim') : undefined}
+              {...clips.get(card.id)}
+            />
           ))}
         </div>
       </section>

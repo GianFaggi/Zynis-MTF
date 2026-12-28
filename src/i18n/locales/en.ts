@@ -3,6 +3,8 @@ import type { Messages } from './es'
 
 const thingsDone = (n: number) => (n === 1 ? '1 thing done' : `${n} things done`)
 const cards = (n: number) => (n === 1 ? '1 card' : `${n} cards`)
+const notes = (n: number) => (n === 1 ? '1 note' : `${n} notes`)
+const pending = (n: number) => (n === 1 ? '1 item left' : `${n} items left`)
 const colorNames: Record<AreaColor, string> = {
   sage: 'Sage',
   sand: 'Sand',
@@ -35,6 +37,24 @@ export const en: Messages = {
   life: 'Life',
   remember: 'Remember',
   cardCount: cards,
+
+  joinCards: 'Join notes',
+  joinHint: 'Tap the notes',
+  chosenCount: (n: number) => `${n} chosen`,
+  join: 'Join',
+  joinQuestion: 'What do they go together for?',
+  joinExample: 'For example, Trip to Chile',
+  joinPick: 'Or choose one of these notes to gather the others:',
+  joinWhich: 'Which one do you keep?',
+  joined: 'They go together',
+  alreadyTogether: 'They already go together',
+  noteCount: notes,
+  clipName: (label: string) => `${label}: see the notes that go together`,
+  closeGroup: 'Stop showing the notes together',
+  groupInJar: (n: number) => `${n} in the jar`,
+  goesWith: 'Goes with',
+  goWithThis: (n: number) => (n === 1 ? '1 note goes with this one' : `${n} notes go with this one`),
+  unjoin: 'Remove',
 
   newCard: 'New card',
   more: (n: number) => `+${n} more`,
@@ -116,7 +136,8 @@ export const en: Messages = {
   jarred: 'Into the jar!',
   jarredDetail: (n: number) => `That's ${thingsDone(n)} in 7 days`,
   notYet: 'Not yet',
-  pending: (n: number) => (n === 1 ? '1 item left' : `${n} items left`),
+  pending,
+  pendingIn: (n: number, where: string) => `${pending(n)} in ${where}`,
   jar: 'Jar',
   jarName: (n: number) => `Jar: ${n === 1 ? '1 card' : `${n} cards`}. Open My wins`,
   jarLabel: 'Wins',
@@ -138,6 +159,7 @@ export const en: Messages = {
   emptyJar: 'When you drop a card in the jar, it shows up here.',
   takeOut: 'Take out',
   returned: 'Back on the desk',
+  returnedGroup: 'All back on the desk',
   today: 'today',
   yesterday: 'yesterday',
   daysAgo: (n: number) => `${n} days ago`,

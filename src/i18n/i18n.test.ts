@@ -48,6 +48,16 @@ describe('dictionaries', () => {
     expect([translate('es', 'penWidthExact'), translate('en', 'penWidthExact')]).toEqual(['Grosor exacto', 'Exact width'])
   })
 
+  it('counts notes, chosen ones and a group in both languages (#56)', () => {
+    expect([translate('es', 'noteCount', 1), translate('es', 'noteCount', 3)]).toEqual(['1 nota', '3 notas'])
+    expect([translate('en', 'noteCount', 1), translate('en', 'noteCount', 3)]).toEqual(['1 note', '3 notes'])
+    expect([translate('es', 'chosenCount', 1), translate('es', 'chosenCount', 2)]).toEqual(['1 elegida', '2 elegidas'])
+    expect([translate('en', 'chosenCount', 1), translate('en', 'chosenCount', 2)]).toEqual(['1 chosen', '2 chosen'])
+    expect([translate('es', 'goWithThis', 1), translate('es', 'goWithThis', 2)]).toEqual(['1 nota va con esta', '2 notas van con esta'])
+    expect([translate('en', 'goWithThis', 1), translate('en', 'goWithThis', 2)]).toEqual(['1 note goes with this one', '2 notes go with this one'])
+    expect([translate('es', 'pendingIn', 1, 'Hotel'), translate('en', 'pendingIn', 2, 'Hotel')]).toEqual(['Te falta 1 elemento en Hotel', '2 items left in Hotel'])
+  })
+
   it('says the sync toast in both languages (#37)', () => {
     expect(translate('es', 'syncUpToDate')).toBe('Tu escritorio está al día')
     expect(translate('en', 'syncUpToDate')).toBe('Your desk is up to date')

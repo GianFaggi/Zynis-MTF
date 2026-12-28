@@ -23,10 +23,13 @@ export interface IntentInput {
   distance: number
   /** Whether the hold timer has fired. */
   held: boolean
+  /** While joining Cards (#56) nothing on the Desk moves: a press chooses or pans. */
+  joining?: boolean
 }
 
-export function nextIntent({ intent, pointerType, distance, held }: IntentInput): Intent {
+export function nextIntent({ intent, pointerType, distance, held, joining = false }: IntentInput): Intent {
   if (intent !== 'pending') return intent
+  if (joining) return distance > (pointerType === 'touch' ? TOUCH_PAN_PX : MOUSE_DRAG_PX) ? 'pan' : 'pending'
   if (pointerType !== 'touch') return distance > MOUSE_DRAG_PX ? 'drag' : 'pending'
   if (held) return 'drag'
   return distance > TOUCH_PAN_PX ? 'pan' : 'pending'

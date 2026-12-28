@@ -7,6 +7,8 @@ export interface ToastMessage {
 
 type ToastProps = {
   message: ToastMessage | null
+  /** A bar is showing above the Dock: the message goes over it. */
+  raised?: boolean
 }
 
 /**
@@ -14,12 +16,12 @@ type ToastProps = {
  * always mounted, so screen readers announce each new message; the message itself
  * ignores the pointer, so it never blocks the Desk under it.
  */
-export function Toast({ message }: ToastProps) {
+export function Toast({ message, raised = false }: ToastProps) {
   return (
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-4 bottom-[calc(92px+env(safe-area-inset-bottom,0px))] z-30 flex justify-center"
+      className={`pointer-events-none fixed inset-x-4 z-30 flex justify-center ${raised ? 'bottom-[calc(152px+env(safe-area-inset-bottom,0px))]' : 'bottom-[calc(92px+env(safe-area-inset-bottom,0px))]'}`}
     >
       {message && (
         <p

@@ -6,7 +6,7 @@ Lets the same Desk (Areas, Cards with their Items, and Wins) travel between the 
 ## Requirements
 
 ### Requirement: What travels
-Sync SHALL carry every Area, every Card (on the Desk and in the Jar, with its Items and its handwriting, each stroke with its color and width) and every Win of the signed-in Account. It SHALL NOT carry device settings: the language, the theme, Mi disposición, Frasco por área, Escritura a mano, the pens, Traer lo nuevo al entrar, the Welcome Card flag, the install nudge and the session stay on each device.
+Sync SHALL carry every Area, every Card (on the Desk and in the Jar, with its Items and its handwriting, each stroke with its color and width, the Purpose it is joined to and its clip color) and every Win of the signed-in Account. It SHALL NOT carry device settings: the language, the theme, Mi disposición, Frasco por área, Escritura a mano, the pens, Traer lo nuevo al entrar, the Welcome Card flag, the install nudge and the session stay on each device.
 
 #### Scenario: A Card reaches the other device
 - **WHEN** the user writes a Card on the phone, leaves MTF, and then opens MTF on the PC with the same Account
@@ -39,6 +39,14 @@ Sync SHALL carry every Area, every Card (on the Desk and in the Jar, with its It
 #### Scenario: Fetching on arrival stays on each device
 - **WHEN** the user sets "Traer lo nuevo al entrar" to No on the PC and then opens MTF on the phone
 - **THEN** the phone keeps the option as it was
+
+#### Scenario: Joined Cards reach the other device
+- **WHEN** the user joins three Cards on the phone, leaves MTF, and then opens MTF on the PC with the same Account
+- **THEN** the PC shows them joined to the same Purpose, with the same clip color
+
+#### Scenario: Two devices add to the same Purpose
+- **WHEN** the phone and the PC, both offline, each join a different Card to "Viaje a Chile", and both sync
+- **THEN** both Cards are joined to it on every device
 
 ### Requirement: Only with a session
 Sync SHALL run only while the device has a session. With no session MTF SHALL make no sync request, and signing out SHALL stop sync and leave every Card, Area and Win on the device.

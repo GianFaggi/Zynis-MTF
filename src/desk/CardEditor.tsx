@@ -9,11 +9,12 @@ import { useAppStore } from '../store/appStore'
 import type { Card } from '../types'
 import { useWinFeedback } from '../wins/feedback'
 import { JarIcon } from '../wins/JarIcon'
-import { jarVerdict } from '../wins/rules'
+import { groupVerdict } from '../wins/rules'
 import { areaName } from './areas'
 import { isEmptyCard } from './cardText'
 import { useDeskStore } from './deskStore'
 import { ItemCheck } from './ItemCheck'
+import { JoinRow } from './JoinRow'
 
 const BODY_MAX_HEIGHT = 360
 
@@ -47,8 +48,8 @@ export function CardEditor() {
   // The non-drag way to the Jar, with the same rules as a drop. The editor closes first,
   // so a new Card counts its note before it goes in.
   const putInJar = (card: Card) => {
-    const verdict = jarVerdict(card)
-    if (!verdict.ok) return feedback.refused(verdict.pending)
+    const verdict = groupVerdict(useAppStore.getState().data.cards, card.id)
+    if (!verdict.ok) return feedback.refused(verdict.pending, verdict.elsewhere)
     close()
     if (useAppStore.getState().jarCard(card.id).ok) feedback.jarred()
   }
@@ -208,6 +209,8 @@ function EditorBody({ card, titleRef, onClose, onPutInJar }: EditorBodyProps) {
           </button>
         )}
       </div>
+
+      <JoinRow card={card} />
 
       <div className="mt-1.5 flex flex-wrap items-center gap-2 border-t border-rule pt-3">
         <label className="mr-auto flex items-center gap-2 text-[13px] text-pencil">

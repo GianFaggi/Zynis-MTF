@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useAppStore } from '../store/appStore'
@@ -168,6 +168,95 @@ describe('DeskCard', () => {
       const { container } = renderStored('h')
       expect(screen.getByRole('article', { name: 'Tarjeta' })).toBeInTheDocument()
       expect(container.querySelector('svg')).toBeNull()
+    })
+  })
+
+  describe('joining (#56)', () => {
+    it('is a checkbox while joining: Enter and Space choose it and the editor stays closed', async () => {
+      useDeskStore.getState().startJoining()
+      renderStored('c1')
+      const box = screen.getByRole('checkbox', { name: 'Compras' })
+      expect(box).not.toBeChecked()
+      box.focus()
+
+      await userEvent.keyboard('{Enter}')
+      expect(box).toBeChecked()
+      expect(box).toHaveAttribute('data-chosen')
+      expect(box.querySelector('[data-chosen-mark]')).not.toBeNull()
+      await userEvent.keyboard(' ')
+      expect(box).not.toBeChecked()
+      expect(useDeskStore.getState()).toMatchObject({ chosen: [], editingId: null })
+    })
+
+    it('its Items and its clip cannot be reached while joining', () => {
+      const { container } = renderStored('c1')
+      const content = () => container.querySelector('ul')!.closest('[inert]')
+      expect(content()).toBeNull()
+      act(() => useDeskStore.getState().startJoining())
+      expect(content()).not.toBeNull()
+    })
+
+    it('is an ordinary Card again afterwards', () => {
+      useDeskStore.setState({ chosen: ['c1'] })
+      renderStored('c1')
+      act(() => useDeskStore.getState().stopJoining())
+      const article = screen.getByRole('article', { name: 'Compras' })
+      expect(article).not.toHaveAttribute('aria-checked')
+      expect(article).not.toHaveAttribute('data-chosen')
+      expect(article.querySelector('[data-chosen-mark]')).toBeNull()
+    })
+
+    it('search never dims a chosen Card', () => {
+      useDeskStore.setState({ chosen: ['c1'], searchOpen: true, query: 'nada parecido' })
+      renderStored('c1')
+      expect(screen.getByRole('checkbox')).not.toHaveAttribute('data-search')
+    })
+  })
+
+  describe('the clip (#56)', () => {
+    const clip = () => screen.getByRole('button', { name: /ver las notas que van juntas/ })
+    const joined = { purposeId: 'viaje', clipColor: 'plum', purposeName: 'Viaje a Chile' } as const
+
+    it('a joined Card names its Purpose in the color of the group, near and far, without the accent', () => {
+      const { container } = render(<DeskCard card={listCard} color="sage" {...joined} />)
+      expect(clip()).toHaveAccessibleName('Viaje a Chile: ver las notas que van juntas')
+      expect(clip()).toHaveAttribute('data-clip', 'plum')
+      expect(clip().outerHTML).not.toMatch(/accent/)
+      expect(container.querySelector('[data-far-clip="plum"]')!.textContent).toBe('')
+      expect(screen.getByRole('article')).not.toHaveAttribute('data-purpose')
+    })
+
+    it('a Purpose shows how many go with it, near and far, as a stack of sheets in the color of the group', () => {
+      const { container } = render(<DeskCard card={listCard} color="sage" purposeId="c1" clipColor="teal" joinedCount={3} />)
+      expect(clip()).toHaveTextContent('3 notas')
+      expect(container.querySelector('[data-far-clip="teal"]')).toHaveTextContent('3')
+      expect(screen.getByRole('article')).toHaveAttribute('data-purpose')
+      expect(screen.getByRole('article').style.getPropertyValue('--clip')).toBe('var(--color-teal)')
+    })
+
+    it('a finished joined Card keeps its chip, its seal and its clip', () => {
+      const done = makeCard({ id: 'done', title: 'Hotel', items: [makeItem({ id: 'i', text: 'Reservar', done: true })] })
+      const { container } = render(<DeskCard card={done} color="sage" {...joined} />)
+      expect(screen.getByText('Llevala al frasco')).toBeInTheDocument()
+      expect(container.querySelector('[data-seal]')).not.toBeNull()
+      expect(clip()).toBeInTheDocument()
+    })
+
+    it('highlights the group without opening the editor, and ends it when tapped again', async () => {
+      const { rerender } = render(<DeskCard card={listCard} color="sage" {...joined} />)
+      await userEvent.click(clip())
+      expect(useDeskStore.getState()).toMatchObject({ groupId: 'viaje', editingId: null })
+
+      rerender(<DeskCard card={listCard} color="sage" {...joined} groupMark="in" />)
+      expect(screen.getByRole('article')).toHaveAttribute('data-group', 'in')
+      expect(clip()).toHaveAttribute('aria-pressed', 'true')
+      await userEvent.click(clip())
+      expect(useDeskStore.getState().groupId).toBeNull()
+    })
+
+    it('a loose Card has none', () => {
+      const { container } = renderStored('c1')
+      expect(container.querySelector('[data-clip], [data-far-clip]')).toBeNull()
     })
   })
 

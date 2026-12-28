@@ -109,6 +109,10 @@ export interface Card {
   jarredAt: number | null
   /** Handwriting (#47); missing = none. Optional, so Cards from before it need no migration. */
   ink?: Ink
+  /** The Card this one is joined to (#56, ADR 0015); missing = none. Read only through `resolveJoins`. */
+  purposeId?: string
+  /** On a Purpose, its group's clip color. Read only through `clipColorOf`. */
+  clipColor?: AreaColor
   createdAt: number
   updatedAt: number
 }

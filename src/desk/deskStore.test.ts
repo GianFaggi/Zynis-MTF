@@ -85,6 +85,8 @@ describe('deskStore after an Import', () => {
       searchOpen: true,
       query: 'pan',
       winsOpen: true,
+      chosen: ['c1'],
+      groupId: 'c1',
     })
 
     useDeskStore.getState().resetAfterImport()
@@ -97,7 +99,59 @@ describe('deskStore after an Import', () => {
       searchOpen: false,
       query: '',
       winsOpen: false,
+      chosen: null,
+      groupId: null,
     })
+  })
+})
+
+describe('deskStore joining and highlight (#56)', () => {
+  const state = () => useDeskStore.getState()
+
+  beforeEach(() => {
+    useDeskStore.setState(useDeskStore.getInitialState(), true)
+  })
+
+  it('chooses Cards in order, leaves one out when chosen again, and forgets them on stop', () => {
+    state().startJoining()
+    expect(state().chosen).toEqual([])
+    for (const id of ['c1', 'c2', 'c3', 'c1']) state().toggleChosen(id)
+    expect(state().chosen).toEqual(['c2', 'c3'])
+    state().stopJoining()
+    expect(state().chosen).toBeNull()
+  })
+
+  it('chooses nothing outside joining', () => {
+    state().toggleChosen('c1')
+    expect(state().chosen).toBeNull()
+  })
+
+  it('joining and search each end the highlight', () => {
+    state().showGroup('p')
+    state().startJoining()
+    expect(state().groupId).toBeNull()
+    state().stopJoining()
+
+    state().showGroup('p')
+    state().toggleSearch()
+    expect(state()).toMatchObject({ groupId: null, searchOpen: true })
+  })
+
+  it('highlighting a group closes search', () => {
+    state().toggleSearch()
+    state().setQuery('pan')
+    state().showGroup('p')
+    expect(state()).toMatchObject({ groupId: 'p', searchOpen: false, query: '' })
+    state().clearGroup()
+    expect(state().groupId).toBeNull()
+  })
+
+  it('search opens and closes with the chosen Cards kept', () => {
+    state().startJoining()
+    state().toggleChosen('c1')
+    state().toggleSearch()
+    state().toggleSearch()
+    expect(state().chosen).toEqual(['c1'])
   })
 })
 

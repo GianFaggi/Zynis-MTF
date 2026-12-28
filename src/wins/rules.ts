@@ -1,4 +1,5 @@
 import { displayTitle, isFinished, pendingItems } from '../desk/cardText'
+import { resolveJoins } from '../desk/joins'
 import type { Card, WinEvent } from '../types'
 
 // How `MtfData.events` changes (ADR 0005, KB/frontend/architecture.md). Every rule
@@ -15,6 +16,21 @@ export type JarVerdict = { ok: true } | { ok: false; pending: number }
 export function jarVerdict(card: Card): JarVerdict {
   const pending = pendingItems(card).length
   return pending === 0 ? { ok: true } : { ok: false, pending }
+}
+
+export type GroupVerdict =
+  | { ok: true; group: Card[] }
+  /** `elsewhere`: the Cards with Items left, when they are not all in the Card itself. */
+  | { ok: false; pending: number; elsewhere: Card[] }
+
+/** `jarVerdict` for the Card and, when it is a Purpose, for every Card on the Desk joined to it: all go in, or none (#56). */
+export function groupVerdict(cards: readonly Card[], id: string): GroupVerdict {
+  const joined = resolveJoins(cards).joinedTo.get(id) ?? []
+  const group = [...cards.filter((card) => card.id === id), ...joined.filter((card) => card.jarredAt === null)]
+  const waiting = group.filter((card) => !jarVerdict(card).ok)
+  if (waiting.length === 0) return { ok: true, group }
+  const pending = waiting.reduce((total, card) => total + pendingItems(card).length, 0)
+  return { ok: false, pending, elsewhere: waiting.every((card) => card.id === id) ? [] : waiting }
 }
 
 export function hasCardWin(events: readonly WinEvent[], cardId: string): boolean {

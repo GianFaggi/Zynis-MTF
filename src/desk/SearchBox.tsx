@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import { useT } from '../i18n'
 import { useAppStore } from '../store/appStore'
 import { useDeskStore } from './deskStore'
@@ -18,23 +17,13 @@ function flyToFirstMatch(query: string) {
 /**
  * The search field under the tools pill. Typing outlines matching Cards and dims the
  * rest (DeskCard reads `query`); `Enter` flies to the first match; `Esc` closes and
- * clears it, unless a sheet is open, which owns `Esc`.
+ * clears it (`useDeskEscape`).
  */
 export function SearchBox() {
   const t = useT()
   const open = useDeskStore((state) => state.searchOpen)
   const query = useDeskStore((state) => state.query)
   const setQuery = useDeskStore((state) => state.setQuery)
-
-  useEffect(() => {
-    if (!open) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || document.querySelector('[aria-modal="true"]')) return
-      useDeskStore.getState().toggleSearch()
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [open])
 
   if (!open) return null
 

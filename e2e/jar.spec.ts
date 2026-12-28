@@ -24,6 +24,22 @@ const busy = card({
   position: { x: 1700, y: 700 },
 })
 
+/** A group (#56): its Purpose where `done` is, one Card in Trabajo and one in Vida with an Item. */
+function trip({ booked }: { booked: boolean }) {
+  return [
+    card({ id: 'viaje', areaId: 'a2', title: 'Viaje a Chile', clipColor: 'plum', position: { x: 1250, y: 700 } }),
+    card({ id: 'pasajes', areaId: 'a1', title: 'Pasajes', purposeId: 'viaje', position: { x: 300, y: 700 } }),
+    card({
+      id: 'hotel',
+      areaId: 'a2',
+      title: 'Hotel',
+      purposeId: 'viaje',
+      items: [{ id: 'h1', text: 'Reservar', done: booked, createdAt: 1, updatedAt: 1 }],
+      position: { x: 1700, y: 700 },
+    }),
+  ]
+}
+
 function jar(page: Page) {
   return page.locator('[data-jar=""]')
 }
@@ -119,6 +135,42 @@ test.describe('desktop', () => {
     expect(saved.events).toEqual([])
   })
 
+  test('a Purpose dropped on the Jar takes its Cards from both Areas, and Devolver brings them all back (#56)', async ({ page }) => {
+    await seedDesk(page, { cards: trip({ booked: true }) })
+    await mouseDrag(page, await grip(page, 'viaje'), await towardJar(page, 'viaje'))
+
+    await expect(page.locator('[data-card-id]')).toHaveCount(0)
+    await expect(toast(page)).toHaveText('¡Al frasco!Ya van 3 cosas hechas en 7 días')
+    await expect(jar(page)).toHaveAccessibleName('Frasco: 3 tarjetas. Abrir Mis logros')
+    expect((await storedData(page)).cards.map((one) => one.areaId)).toEqual(['a2', 'a1', 'a2'])
+
+    await counter(page).click()
+    const sheet = page.getByRole('dialog', { name: 'Mis logros' })
+    await expect(sheet.getByRole('button', { name: 'Devolver' })).toHaveCount(1)
+    await sheet.getByRole('button', { name: 'Devolver' }).click()
+    await expect(toast(page)).toHaveText('Volvieron al escritorio')
+    await page.keyboard.press('Escape')
+    await expect(areaLabel(page, 'Trabajo')).toHaveAccessibleName('Trabajo, 1 tarjeta')
+    await expect(areaLabel(page, 'Vida')).toHaveAccessibleName('Vida, 2 tarjetas')
+    expect((await storedData(page)).cards.map((one) => one.purposeId)).toEqual([undefined, 'viaje', 'viaje'])
+  })
+
+  test('a Purpose with an Item left in one of its Cards is refused, and nothing moves (#56)', async ({ page }) => {
+    const cards = trip({ booked: false })
+    await seedDesk(page, { cards })
+    const before = await center(deskCard(page, 'viaje'))
+    await mouseDrag(page, await grip(page, 'viaje'), await towardJar(page, 'viaje'))
+
+    await expect(toast(page)).toHaveText('Todavía noTe falta 1 elemento en Hotel')
+    await expect(deskCard(page, 'viaje')).not.toHaveAttribute('data-returning')
+    const after = await center(deskCard(page, 'viaje'))
+    expect(after.x).toBeCloseTo(before.x, 0)
+    expect(after.y).toBeCloseTo(before.y, 0)
+    const saved = await storedData(page)
+    expect(saved.cards).toEqual(cards)
+    expect(saved.events).toEqual([])
+  })
+
   test('dragging the paper from the Jar pans the Desk and opens nothing', async ({ page }) => {
     await seedDesk(page, {})
     const before = await center(jar(page))
@@ -160,6 +212,21 @@ test.describe('phone', () => {
     await expect(deskCard(page, 'done')).toHaveCount(0)
     await expect(toast(page)).toContainText('¡Al frasco!')
     expect((await storedData(page)).cards[0].jarredAt).not.toBeNull()
+  })
+
+  test('press and hold a Purpose, then drag it onto the Jar: its Cards off screen go in with it (#56)', async ({ page }) => {
+    const [viaje, ...joined] = trip({ booked: true })
+    await seedDesk(page, { cards: [{ ...viaje, position: { x: 1250, y: 1250, tilt: 0, z: 1 } }, ...joined] })
+    await page.getByRole('button', { name: 'Frasco', exact: true }).click()
+    await page.waitForTimeout(700)
+    const touch = await Touch.on(page)
+
+    const start = await grip(page, 'viaje')
+    const by = await towardJar(page, 'viaje')
+    await touch.drag(start, { x: start.x + by.x, y: start.y + by.y }, { holdMs: 450 })
+
+    await expect(page.locator('[data-card-id]')).toHaveCount(0)
+    expect((await storedData(page)).cards.every((one) => one.jarredAt !== null)).toBe(true)
   })
 })
 

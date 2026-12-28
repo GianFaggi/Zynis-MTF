@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { makeArea, makeCard, makeData, rowOfAreas, sequence } from '../test/fixtures'
 import type { Card, SyncRecord, WinEvent } from '../types'
+import { resolveJoins } from '../desk/joins'
 import { mergeRecords, repairDesk } from './merge'
 
 const card = makeCard({ id: 'c1', title: 'Local', updatedAt: 10 })
@@ -76,6 +77,52 @@ describe('mergeRecords', () => {
   it('takes the newest of a record that came twice', () => {
     const { data } = mergeRecords(local, [remote({ ...card, title: 'B', updatedAt: 30 }), remote({ ...card, title: 'A', updatedAt: 20 })], {})
     expect(data.cards[0].title).toBe('B')
+  })
+})
+
+describe('joins after a sync (#56)', () => {
+  const [viaje, navidad, seguro, hotel] = ['viaje', 'navidad', 'seguro', 'hotel'].map((id) => makeCard({ id, title: id }))
+  const before = makeData({ areas: rowOfAreas(), cards: [viaje, navidad, seguro, hotel] })
+
+  /** The joins each device reads after both sent their own change and fetched the other's. */
+  function bothDevices(phone: SyncRecord[], pc: SyncRecord[]) {
+    const pending = (records: SyncRecord[]) => Object.fromEntries(records.map((record) => [`${record.kind}:${record.id}`, { at: record.updatedAt }]))
+    return [
+      [phone, pc],
+      [pc, phone],
+    ].map(([own, other]) => {
+      const mine = mergeRecords(before, own, {}).data
+      const { cards } = repairDesk(mergeRecords(mine, other, pending(own)).data, 99)
+      return { cards: cards.map((one) => one.id), joins: Object.fromEntries(resolveJoins(cards).purposeOf) }
+    })
+  }
+  const join = (one: Card, purposeId: string, updatedAt: number) => remote({ ...one, purposeId, updatedAt })
+
+  it('two devices adding different Cards to one Purpose keep both', () => {
+    for (const { joins } of bothDevices([join(seguro, 'viaje', 20)], [join(hotel, 'viaje', 21)])) {
+      expect(joins).toEqual({ seguro: 'viaje', hotel: 'viaje' })
+    }
+  })
+
+  it('a Purpose deleted on the other device leaves its Card loose, and nothing is repaired', () => {
+    const deletion: SyncRecord = { kind: 'card', id: 'viaje', updatedAt: 20, deleted: true }
+    for (const { cards, joins } of bothDevices([deletion], [join(seguro, 'viaje', 21)])) {
+      expect(cards).toEqual(['navidad', 'seguro', 'hotel'])
+      expect(joins).toEqual({})
+    }
+  })
+
+  it('a Purpose joined elsewhere takes the new Card along', () => {
+    for (const { joins } of bothDevices([join(seguro, 'navidad', 20)], [join(navidad, 'viaje', 21)])) {
+      expect(joins).toEqual({ seguro: 'viaje', navidad: 'viaje' })
+    }
+  })
+
+  it('two Purposes joined into each other read the same on both devices', () => {
+    const phone = [join(viaje, 'navidad', 20), join(seguro, 'navidad', 20)]
+    for (const { joins } of bothDevices(phone, [join(navidad, 'viaje', 21), join(hotel, 'viaje', 21)])) {
+      expect(joins).toEqual({ viaje: 'navidad', seguro: 'navidad', hotel: 'navidad' })
+    }
   })
 })
 

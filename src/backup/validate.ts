@@ -6,6 +6,7 @@ import type { MtfData } from '../types'
 // because MTF wrote them; a Backup comes from outside, so every Area, Card, Item and
 // win event is checked before Import offers to replace anything. Unknown extra fields
 // are allowed (and kept). A win event's `cardId` may point at no Card: it only miscounts.
+// So may a Card's `purposeId`: that Card reads as loose (ADR 0015).
 
 type Entity = Record<string, unknown>
 
@@ -87,6 +88,8 @@ function isCard(card: Entity, areaIds: Set<string>, itemIds: Set<string>): boole
   return (
     isStamped(card) &&
     isOptional(card.ink, isInk) &&
+    isOptional(card.purposeId, isId) &&
+    isOptional(card.clipColor, (color) => COLORS.has(color as string)) &&
     areaIds.has(card.areaId as string) &&
     isString(card.title) &&
     isString(card.body) &&

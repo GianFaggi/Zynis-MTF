@@ -52,7 +52,7 @@ When a Card on the Desk stops being finished, by unchecking one of its Items or 
 - **THEN** the Card Win is counted again, once
 
 ### Requirement: A new Card counts as a note written
-When the editor of a newly created Card closes and the Card is kept, MTF SHALL record one note written. Notes written SHALL be shown on their own and SHALL NOT be counted as things done. Editing an existing Card SHALL NOT record a note.
+When the editor of a newly created Card closes and the Card is kept, MTF SHALL record one note written. A Purpose the user names while joining Cards SHALL count as one too. Notes written SHALL be shown on their own and SHALL NOT be counted as things done. Editing an existing Card SHALL NOT record a note.
 
 #### Scenario: Write a new Card
 - **WHEN** the user creates a Card, types a title and closes the editor
@@ -64,6 +64,14 @@ When the editor of a newly created Card closes and the Card is kept, MTF SHALL r
 
 #### Scenario: Edit an old Card
 - **WHEN** the user opens an existing Card, changes its text and closes the editor
+- **THEN** no note written is counted
+
+#### Scenario: Name a new Purpose
+- **WHEN** the user joins two Cards and types "Viaje a Chile" as what they go together for
+- **THEN** one more note written is counted and the things done stay the same
+
+#### Scenario: Join to a Card that exists
+- **WHEN** the user joins Cards to one of them or to an existing Purpose
 - **THEN** no note written is counted
 
 ### Requirement: Wins go away with what they count
@@ -159,7 +167,7 @@ Mis logros SHALL show the total number of things done since the user started usi
 - **THEN** Mis logros reads "Desde que empezaste: 120 cosas hechas."
 
 ### Requirement: Mis logros by Area
-While "Frasco por área" is on, Mis logros SHALL offer a filter with "Todas" (EN "All") and one choice per Area, each with its color and name. It SHALL open on "Todas" from the wins counter and the Desk's Jar. With an Area chosen, every number and list in the sheet SHALL count that Area only. While the option is off, Mis logros SHALL show no filter and count every Area.
+While "Frasco por área" is on, Mis logros SHALL offer a filter with "Todas" (EN "All") and one choice per Area, each with its color and name. It SHALL open on "Todas" from the wins counter and the Desk's Jar. With an Area chosen, every number and list in the sheet SHALL count that Area only, except that a group in the Jar with any Card of that Area SHALL be listed whole, since "Devolver" brings all of it back. While the option is off, Mis logros SHALL show no filter and count every Area.
 
 #### Scenario: Filter shown with the option
 - **WHEN** the option is on and the user opens Mis logros from the wins counter
@@ -171,7 +179,7 @@ While "Frasco por área" is on, Mis logros SHALL offer a filter with "Todas" (EN
 
 #### Scenario: One Area
 - **WHEN** the last 7 days hold 3 things done in Trabajo and 2 in Vida, and the user chooses Vida in the filter
-- **THEN** the main number is 2, the bars, the best day and the total since you started count Vida's Wins only, and the Jar list shows only Vida's Cards
+- **THEN** the main number is 2, the bars, the best day and the total since you started count Vida's Wins only, and the Jar list shows only Vida's Cards and the groups that have one
 
 #### Scenario: Back to all
 - **WHEN** the user chooses "Todas" again
@@ -184,6 +192,10 @@ While "Frasco por área" is on, Mis logros SHALL offer a filter with "Todas" (EN
 #### Scenario: A quiet Area
 - **WHEN** the user chooses an Area with nothing done in the last 7 days
 - **THEN** Mis logros reads "Los días tranquilos también cuentan." and shows no warning
+
+#### Scenario: A group with Cards of several Areas
+- **WHEN** a Purpose of Recordar is in the Jar with Pasajes (Trabajo) and Hotel (Vida), and the user chooses Vida in the filter
+- **THEN** the Jar list shows the Purpose with both Cards under it, and the numbers count Hotel's Wins only
 
 ### Requirement: A Win counts in its Card's current Area
 In the Area filter, every Win and note written SHALL count for the Area its Card belongs to now, not the Area it was in when the Win happened. The Areas SHALL add up to "Todas" for every Win whose Card still exists.

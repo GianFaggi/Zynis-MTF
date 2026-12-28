@@ -2,6 +2,8 @@ import type { AreaColor } from '../../types'
 
 const thingsDone = (n: number) => (n === 1 ? '1 cosa hecha' : `${n} cosas hechas`)
 const cards = (n: number) => (n === 1 ? '1 tarjeta' : `${n} tarjetas`)
+const notes = (n: number) => (n === 1 ? '1 nota' : `${n} notas`)
+const pending = (n: number) => (n === 1 ? 'Te falta 1 elemento' : `Te faltan ${n} elementos`)
 const colorNames: Record<AreaColor, string> = {
   sage: 'Salvia',
   sand: 'Arena',
@@ -35,6 +37,24 @@ export const es = {
   life: 'Vida',
   remember: 'Recordar',
   cardCount: cards,
+
+  joinCards: 'Unir notas',
+  joinHint: 'Tocá las notas',
+  chosenCount: (n: number) => (n === 1 ? '1 elegida' : `${n} elegidas`),
+  join: 'Unir',
+  joinQuestion: '¿Para qué van juntas?',
+  joinExample: 'Por ejemplo, Viaje a Chile',
+  joinPick: 'O elegí una de estas notas para que reúna a las demás:',
+  joinWhich: '¿Con cuál se quedan?',
+  joined: 'Van juntas',
+  alreadyTogether: 'Ya van juntas',
+  noteCount: notes,
+  clipName: (label: string) => `${label}: ver las notas que van juntas`,
+  closeGroup: 'Dejar de ver las notas juntas',
+  groupInJar: (n: number) => `${n} en el frasco`,
+  goesWith: 'Va con',
+  goWithThis: (n: number) => (n === 1 ? '1 nota va con esta' : `${n} notas van con esta`),
+  unjoin: 'Quitar',
 
   newCard: 'Nueva tarjeta',
   more: (n: number) => `+${n} más`,
@@ -117,7 +137,8 @@ export const es = {
   jarred: '¡Al frasco!',
   jarredDetail: (n: number) => (n === 1 ? `Ya va ${thingsDone(n)} en 7 días` : `Ya van ${thingsDone(n)} en 7 días`),
   notYet: 'Todavía no',
-  pending: (n: number) => (n === 1 ? 'Te falta 1 elemento' : `Te faltan ${n} elementos`),
+  pending,
+  pendingIn: (n: number, where: string) => `${pending(n)} en ${where}`,
   jar: 'Frasco',
   jarName: (n: number) => `Frasco: ${n === 1 ? '1 tarjeta' : `${n} tarjetas`}. Abrir Mis logros`,
   jarLabel: 'Logros',
@@ -140,6 +161,7 @@ export const es = {
   emptyJar: 'Cuando lleves una tarjeta al frasco, aparece acá.',
   takeOut: 'Devolver',
   returned: 'Volvió al escritorio',
+  returnedGroup: 'Volvieron al escritorio',
   today: 'hoy',
   yesterday: 'ayer',
   daysAgo: (n: number) => `hace ${n} días`,

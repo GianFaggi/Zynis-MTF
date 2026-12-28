@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { makeCard, makeItem } from '../test/fixtures'
 import type { Card, WinEvent } from '../types'
-import { cardDeleted, cardJarred, hasCardWin, itemToggled, itemsRemoved, jarVerdict, noteWritten, syncCardWin } from './rules'
+import { cardDeleted, cardJarred, groupVerdict, hasCardWin, itemToggled, itemsRemoved, jarVerdict, noteWritten, syncCardWin } from './rules'
 
 /** Readable event ids in order: e1, e2… */
 function ids() {
@@ -38,6 +38,35 @@ describe('jarVerdict', () => {
 
   it('refuses a Card with unchecked Items, with how many are left', () => {
     expect(jarVerdict(shopping([false, false]))).toEqual({ ok: false, pending: 2 })
+  })
+})
+
+describe('groupVerdict (#56)', () => {
+  const list = (id: string, done: boolean[], overrides: Partial<Omit<Card, 'position'>> = {}) =>
+    makeCard({ id, title: id, items: done.map((one, n) => makeItem({ id: `${id}${n}`, text: 'x', done: one })), ...overrides })
+  const ids = (cards: readonly Card[]) => cards.map((card) => card.id)
+
+  it('is jarVerdict for a Card that is not a Purpose, joined or not', () => {
+    const cards = [list('viaje', [false]), list('hotel', [true], { purposeId: 'viaje' }), list('auto', [false, false])]
+    expect(groupVerdict(cards, 'hotel')).toEqual({ ok: true, group: [cards[1]] })
+    expect(groupVerdict(cards, 'auto')).toEqual({ ok: false, pending: 2, elsewhere: [] })
+  })
+
+  it('takes a Purpose with its Cards on the Desk, not the ones already in the Jar', () => {
+    const cards = [list('hotel', [true], { purposeId: 'viaje' }), list('viaje', []), list('valija', [false], { purposeId: 'viaje', jarredAt: 5 })]
+    const verdict = groupVerdict(cards, 'viaje')
+    expect(verdict.ok && ids(verdict.group)).toEqual(['viaje', 'hotel'])
+  })
+
+  it.each([
+    ['only in the Purpose', [false, false], [true], [true], 2, []],
+    ['in one other Card', [true], [false], [true], 1, ['hotel']],
+    ['in several', [false], [false], [false, false], 4, ['viaje', 'hotel', 'valija']],
+  ])('refuses with Items left %s', (_, viaje, hotel, valija, pending, elsewhere) => {
+    const cards = [list('viaje', viaje), list('hotel', hotel, { purposeId: 'viaje' }), list('valija', valija, { purposeId: 'viaje' })]
+    const verdict = groupVerdict(cards, 'viaje')
+    expect(verdict).toMatchObject({ ok: false, pending })
+    expect(!verdict.ok && ids(verdict.elsewhere)).toEqual(elsewhere)
   })
 })
 

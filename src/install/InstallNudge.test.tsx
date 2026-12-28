@@ -113,6 +113,15 @@ describe('InstallNudge', () => {
     expect(screen.queryByRole('note')).not.toBeInTheDocument()
   })
 
+  it('waits while a bar has its place, and shows afterwards (#56)', () => {
+    stubDevice(iphone)
+    const { rerender } = render(<InstallNudge onHow={vi.fn()} waiting />)
+    keepNewCard()
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+    rerender(<InstallNudge onHow={vi.fn()} />)
+    expect(screen.getByRole('note')).toHaveTextContent(nudge)
+  })
+
   it('installing hides it and keeps it away', () => {
     stubDevice({ userAgent: USER_AGENTS.android, touchPoints: 5 })
     useInstallStore.setState({ promptEvent: new Event('beforeinstallprompt') as BeforeInstallPromptEvent })

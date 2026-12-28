@@ -2,6 +2,7 @@ import { renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useDeskStore } from '../desk/deskStore'
 import { useAppStore } from '../store/appStore'
+import { makeCard } from '../test/fixtures'
 import { resetStores } from '../test/stores'
 import { useWinFeedback } from './feedback'
 
@@ -70,6 +71,28 @@ describe('useWinFeedback', () => {
     expect(useDeskStore.getState().toast).toMatchObject({ title: 'Todavía no', detail: 'Te falta 1 elemento' })
     feedback().refused(2)
     expect(useDeskStore.getState().toast?.detail).toBe('Te faltan 2 elementos')
+  })
+
+  it("a refused group says where the Items are: nothing extra, the Card's name, or how many notes (#56)", () => {
+    const hotel = makeCard({ id: 'hotel', title: 'Hotel' })
+    const detail = () => useDeskStore.getState().toast?.detail
+    feedback().refused(2, [])
+    expect(detail()).toBe('Te faltan 2 elementos')
+    feedback().refused(1, [hotel])
+    expect(detail()).toBe('Te falta 1 elemento en Hotel')
+    feedback().refused(3, [hotel, makeCard({ id: 'valija' })])
+    expect(detail()).toBe('Te faltan 3 elementos en 2 notas')
+
+    useAppStore.setState({ language: 'en' })
+    feedback().refused(1, [hotel])
+    expect(detail()).toBe('1 item left in Hotel')
+    feedback().refused(3, [hotel, makeCard({ id: 'valija' })])
+    expect(detail()).toBe('3 items left in 2 notes')
+  })
+
+  it('cuts a long name in a refusal', () => {
+    feedback().refused(1, [makeCard({ id: 'c', title: 'Todo lo que hay que llevar a la montaña' })])
+    expect(useDeskStore.getState().toast?.detail).toBe('Te falta 1 elemento en Todo lo que hay que llevar a l…')
   })
 
   it('jarred bumps and counts the things done in the last 7 days', () => {

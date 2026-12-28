@@ -15,6 +15,14 @@ describe('Toast', () => {
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
+  it('goes higher while a bar has its place (#56)', () => {
+    const { rerender } = render(<Toast message={null} />)
+    const place = () => screen.getByRole('status').className
+    const usual = place()
+    rerender(<Toast message={null} raised />)
+    expect(place()).not.toBe(usual)
+  })
+
   it('shows only the title when there is no detail', () => {
     render(<Toast message={{ id: 2, title: 'Volvió al escritorio' }} />)
     expect(screen.getByRole('status').querySelectorAll('span')).toHaveLength(0)

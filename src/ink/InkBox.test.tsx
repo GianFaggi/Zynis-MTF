@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Sheet } from '../components/ui/Sheet'
 import { useAppStore } from '../store/appStore'
 import { makeCard } from '../test/fixtures'
+import { restorePointerCapture, stubPointerCapture } from '../test/pointerCapture'
 import { resetStores } from '../test/stores'
 import type { Ink } from '../types'
 import { INK_MAX_POINTS } from './constants'
@@ -53,13 +54,12 @@ const pen: Pointer = { pointerType: 'pen', pressure: 0.8 }
 describe('InkBox', () => {
   beforeEach(() => {
     resetStores({ cards: [makeCard({ id: 'c1', title: 'Viaje' })] })
-    Element.prototype.setPointerCapture = vi.fn()
-    Element.prototype.hasPointerCapture = vi.fn(() => true)
-    Element.prototype.releasePointerCapture = vi.fn()
+    stubPointerCapture()
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ x: 0, y: 0, width: 500, height: 200 }))
   })
 
   afterEach(() => {
+    restorePointerCapture()
     vi.restoreAllMocks()
   })
 

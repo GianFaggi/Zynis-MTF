@@ -90,6 +90,9 @@ test.describe('desktop', () => {
     const origin = (await areaWrapper(page, 'a2').boundingBox())!
     const far = await deskScale(page)
     await zoomInIfFar(page, { x: origin.x + 980 * far, y: origin.y + 1000 * far })
+    // Pan up, so the handle stays clear of the Dock once Vida has grown.
+    await page.mouse.wheel(0, 200)
+    await page.waitForTimeout(200)
     await expect(handle).toBeInViewport()
     const s = await deskScale(page)
 

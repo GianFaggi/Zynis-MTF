@@ -17,10 +17,11 @@ describe('Dock', () => {
     resetStores({ areas: [...rowOfAreas(), fourth] })
   })
 
-  it('offers one button per stored Area, then the Jar, See all and Tidy up', () => {
+  it('starts with the clip button, then one per stored Area, the Jar, See all and Tidy up', () => {
     render(<Dock />)
     const dock = screen.getByRole('navigation', { name: 'Áreas' })
-    expect(within(dock).getAllByRole('button').map((button) => button.textContent)).toEqual([
+    expect(within(dock).getAllByRole('button').map((button) => button.textContent || button.getAttribute('aria-label'))).toEqual([
+      'Unir notas',
       'Trabajo',
       'Vida',
       'Recordar',
@@ -39,12 +40,28 @@ describe('Dock', () => {
     setLanguage('en')
     render(<Dock />)
     const dock = screen.getByRole('navigation', { name: 'Areas' })
-    expect(within(dock).getAllByRole('button').map((button) => button.textContent).slice(0, 4)).toEqual([
+    expect(within(dock).getAllByRole('button').map((button) => button.textContent).slice(1, 5)).toEqual([
       'Work',
       'Casa',
       'Remember',
       'Proyecto X',
     ])
+  })
+
+  it('the clip button turns joining on and off, pressed in ink; Tidy up is away meanwhile (#56)', async () => {
+    render(<Dock />)
+    const clip = screen.getByRole('button', { name: 'Unir notas' })
+    expect(clip).toHaveAttribute('aria-pressed', 'false')
+    expect(clip.className).not.toMatch(/accent/)
+
+    await userEvent.click(clip)
+    expect(useDeskStore.getState().chosen).toEqual([])
+    expect(clip).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', { name: 'Ordenar' })).not.toBeInTheDocument()
+
+    await userEvent.click(clip)
+    expect(useDeskStore.getState().chosen).toBeNull()
+    expect(screen.getByRole('button', { name: 'Ordenar' })).toBeInTheDocument()
   })
 
   it('"Frasco" flies to the Jar, at no more than 100%, without the accent', async () => {

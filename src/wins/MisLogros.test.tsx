@@ -116,6 +116,43 @@ describe('MisLogros', () => {
     expect(screen.getByText('Cuando lleves una tarjeta al frasco, aparece acá.')).toBeInTheDocument()
   })
 
+  describe('groups (#56)', () => {
+    const viaje = makeCard({ id: 'viaje', areaId: 'a3', title: 'Viaje a Chile', jarredAt: daysBefore(0) })
+    const pasajes = makeCard({ id: 'pasajes', areaId: 'a1', title: 'Pasajes', purposeId: 'viaje', jarredAt: daysBefore(0) })
+    const hotel = makeCard({ id: 'hotel', areaId: 'a2', title: 'Hotel', purposeId: 'viaje', jarredAt: daysBefore(1) })
+
+    it('a Purpose has its Cards under it and one Devolver, which brings all of them back', async () => {
+      resetStores({ cards: [hotel, viaje, pasajes] })
+      const dialog = openMisLogros()
+      const [entry] = within(within(dialog).getByRole('region', { name: 'En el frasco' })).getAllByRole('listitem')
+      expect(within(entry).getAllByRole('listitem').map((row) => row.querySelector('b')!.textContent)).toEqual(['Pasajes', 'Hotel'])
+      expect(entry).toHaveTextContent('Vida · ayer')
+
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Devolver' }))
+      expect(useAppStore.getState().data.cards.every((card) => card.jarredAt === null)).toBe(true)
+      expect(useDeskStore.getState().toast?.title).toBe('Volvieron al escritorio')
+    })
+
+    it('a Card that went in alone names its Purpose and comes back alone', async () => {
+      resetStores({ cards: [{ ...viaje, jarredAt: null }, hotel] })
+      const dialog = openMisLogros()
+      expect(within(dialog).getByText('Va con Viaje a Chile')).toBeInTheDocument()
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Devolver' }))
+      expect(useDeskStore.getState().toast?.title).toBe('Volvió al escritorio')
+    })
+
+    it('under an Area the group shows whole, and the numbers count only that Area', async () => {
+      const cardWin = (cardId: string, areaId: string): WinEvent => ({ id: cardId, type: 'card', at: daysBefore(0), cardId, areaId })
+      resetStores({ cards: [viaje, pasajes, hotel], events: [cardWin('viaje', 'a3'), cardWin('pasajes', 'a1'), cardWin('hotel', 'a2')] })
+      useAppStore.setState({ areaJars: true })
+      const dialog = openMisLogros()
+      await userEvent.click(within(within(dialog).getByRole('group', { name: 'Área' })).getByRole('button', { name: 'Vida' }))
+      expect(within(dialog).getByText('Viaje a Chile')).toBeInTheDocument()
+      expect(within(dialog).getByText('Pasajes')).toBeInTheDocument()
+      expect(within(dialog).getByText('Desde que empezaste: 1 cosa hecha.')).toBeInTheDocument()
+    })
+  })
+
   it('closes with Esc', async () => {
     openMisLogros()
     await userEvent.keyboard('{Escape}')

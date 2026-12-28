@@ -4,6 +4,7 @@ import { useT } from '../i18n'
 import type { Area, Card } from '../types'
 import { AreaJar } from '../wins/AreaJar'
 import { areaName } from './areas'
+import { useDeskStore } from './deskStore'
 
 type AreaRegionProps = {
   area: Area
@@ -29,10 +30,12 @@ type AreaRegionProps = {
  *
  * A pointer press on the label is handled by the Desk's gesture controller (a tap
  * flies, a drag moves the Area, a touch swipe pans); its own click only handles the
- * keyboard. The edit button, the handle and the Area Jar exist only in the near look.
+ * keyboard. The edit button, the handle and the Area Jar exist only in the near look, and
+ * the first two not while joining Cards (#56).
  */
 export function AreaRegion({ area, count, onFly, onEdit, jarCards }: AreaRegionProps) {
   const t = useT()
+  const joining = useDeskStore((state) => state.chosen !== null)
   const { x, y, w, h } = area.rect
   const name = areaName(area, t)
   const style = {
@@ -66,24 +69,28 @@ export function AreaRegion({ area, count, onFly, onEdit, jarCards }: AreaRegionP
           {name}
           <small className="font-ui text-[22px] leading-none font-semibold text-pencil not-italic tabular-nums">{count}</small>
         </button>
-        <button
-          type="button"
-          aria-label={t('editArea', name)}
-          onClick={() => onEdit(area)}
-          className="pointer-events-auto grid size-14 cursor-pointer place-items-center rounded-full text-pencil hover:bg-hover hover:text-ink group-data-far:hidden"
-        >
-          <Pencil size={26} strokeWidth={1.75} aria-hidden="true" />
-        </button>
+        {!joining && (
+          <button
+            type="button"
+            aria-label={t('editArea', name)}
+            onClick={() => onEdit(area)}
+            className="pointer-events-auto grid size-14 cursor-pointer place-items-center rounded-full text-pencil hover:bg-hover hover:text-ink group-data-far:hidden"
+          >
+            <Pencil size={26} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        )}
       </div>
       {jarCards && <AreaJar area={area} name={name} cards={jarCards} />}
       {/* 56 Desk px: at least 31 screen px at the far-zoom threshold, where it hides. Centered on the corner. */}
-      <div
-        data-area-resize={area.id}
-        aria-hidden="true"
-        className="pointer-events-auto absolute top-[calc(var(--h)-28px)] left-[calc(var(--w)-28px)] grid size-14 cursor-nwse-resize place-items-center rounded-full hover:bg-hover group-data-far:hidden group-data-returning/area:[transition:top_.35s_ease,left_.35s_ease]"
-      >
-        <span className="size-5 rounded-br-md border-r-[3px] border-b-[3px] border-pencil opacity-60" />
-      </div>
+      {!joining && (
+        <div
+          data-area-resize={area.id}
+          aria-hidden="true"
+          className="pointer-events-auto absolute top-[calc(var(--h)-28px)] left-[calc(var(--w)-28px)] grid size-14 cursor-nwse-resize place-items-center rounded-full hover:bg-hover group-data-far:hidden group-data-returning/area:[transition:top_.35s_ease,left_.35s_ease]"
+        >
+          <span className="size-5 rounded-br-md border-r-[3px] border-b-[3px] border-pencil opacity-60" />
+        </div>
+      )}
     </div>
   )
 }
