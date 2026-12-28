@@ -52,8 +52,11 @@ async function joinsOf(page: Page) {
   return Object.fromEntries(cards.map((one) => [one.id, one.purposeId ?? null]))
 }
 
-/** The pairs of visible boxes that overlap by more than a pixel. */
+/** The pairs of visible boxes that overlap by more than a pixel, once at rest: a toast rises into its place. */
 async function overlaps(locators: Record<string, Locator>) {
+  for (const locator of Object.values(locators)) {
+    await locator.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)))
+  }
   const boxes = await Promise.all(Object.entries(locators).map(async ([name, locator]) => ({ name, box: (await locator.boundingBox())! })))
   return boxes.flatMap((a, index) =>
     boxes
@@ -224,9 +227,10 @@ test.describe('desktop', () => {
     await expect(deskCard(page, 'pasajes')).not.toHaveAttribute('data-lifted')
     await page.mouse.up()
 
+    // The pan starts from where the press stopped being a tap, so the first step (12, 6) is not part of it.
     const after = await center(deskCard(page, 'pasajes'))
-    expect(after.x - before.x).toBeCloseTo(120, -1)
-    expect(after.y - before.y).toBeCloseTo(60, -1)
+    expect(after.x - before.x).toBeCloseTo(108, 0)
+    expect(after.y - before.y).toBeCloseTo(54, 0)
     await expect(deskCard(page, 'pasajes')).toHaveAttribute('aria-checked', 'false')
     expect((await storedData(page)).cards).toEqual(loose)
   })

@@ -95,7 +95,8 @@ Shared helpers live in `e2e/helpers.ts`:
 - Every Card of the seeds is on screen on a phone once the Dock flew to its Area (`flyTo`), so nothing has to be scrolled into view.
 - **While joining, an Item's box is tapped by coordinates** (`page.mouse.click`): the Card's content is `inert`, so the Card itself covers the box and Playwright's own click would wait for it forever. That is the behavior under test. jsdom ignores `inert`, so the component test only checks the attribute.
 - The clip is a button only in the near look: `near(page, id)` zooms in on desktop and does nothing on a phone. To open a Card in a group, `openCard` clicks near its title, because its middle may be the clip.
-- **Nothing overlaps** at 320 and 360 px: `overlaps(locators)` compares the boxes of the wordmark, the tools pill, the Dock, the bar, the toast and `+`, first joining, then with a group highlighted. The sync sign is not in this test (it needs an Account): it was measured in the mockup.
+- **Nothing overlaps** at 320 and 360 px: `overlaps(locators)` compares the boxes of the wordmark, the tools pill, the Dock, the bar, the toast and `+`, first joining, then with a group highlighted. It waits for their animations first: a toast starts 24 px lower and rises into its place. The sync sign is not in this test (it needs an Account): it was measured in the mockup.
+- **A pan that starts on a Card** begins where the press stopped being a tap (over 4 px with a mouse), so the Desk moves one mouse step less than the pointer.
 - The first test joins offline and checks that no request leaves the origin.
 - The Jar with a group is in `jar.spec.ts` (accepted, refused, Devolver, and a phone drop with the other Cards off screen) and `area-jars.spec.ts` (Sí moves only the Purpose); a joined Desk through Export and Import is in `backup.spec.ts`.
 - Two devices are covered in Vitest: `merge.test.ts` merges each device's change into the other and compares what `resolveJoins` reads on both.
