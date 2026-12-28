@@ -6,7 +6,7 @@ Lets the same Desk (Areas, Cards with their Items, and Wins) travel between the 
 ## Requirements
 
 ### Requirement: What travels
-Sync SHALL carry every Area, every Card (on the Desk and in the Jar, with its Items and its handwriting, each stroke with its color and width) and every Win of the signed-in Account. It SHALL NOT carry device settings: the language, the theme, Mi disposición, Frasco por área, Escritura a mano, the pens, the Welcome Card flag, the install nudge and the session stay on each device.
+Sync SHALL carry every Area, every Card (on the Desk and in the Jar, with its Items and its handwriting, each stroke with its color and width) and every Win of the signed-in Account. It SHALL NOT carry device settings: the language, the theme, Mi disposición, Frasco por área, Escritura a mano, the pens, Traer lo nuevo al entrar, the Welcome Card flag, the install nudge and the session stay on each device.
 
 #### Scenario: A Card reaches the other device
 - **WHEN** the user writes a Card on the phone, leaves MTF, and then opens MTF on the PC with the same Account
@@ -36,6 +36,10 @@ Sync SHALL carry every Area, every Card (on the Desk and in the Jar, with its It
 - **WHEN** the user changes Lápiz 2 to green on the iPad and then opens MTF on the phone
 - **THEN** the phone's Lápiz 2 is as it was
 
+#### Scenario: Fetching on arrival stays on each device
+- **WHEN** the user sets "Traer lo nuevo al entrar" to No on the PC and then opens MTF on the phone
+- **THEN** the phone keeps the option as it was
+
 ### Requirement: Only with a session
 Sync SHALL run only while the device has a session. With no session MTF SHALL make no sync request, and signing out SHALL stop sync and leave every Card, Area and Win on the device.
 
@@ -59,7 +63,7 @@ The Desk, the Jar, Mis logros, Settings and the Backup SHALL work while a sync r
 - **THEN** everything works, and the changes wait on the device to be sent
 
 ### Requirement: Arriving fetches the Desk
-When a signed-in device arrives (MTF launches, becomes visible again, or receives input after counting as gone for being idle), MTF SHALL fetch what changed in the Account since its last sync, merge it, and then send what is pending on this device.
+A signed-in device arrives when MTF launches, becomes visible again, or receives input after counting as gone for being idle. While "Traer lo nuevo al entrar" is on, MTF SHALL then fetch what changed in the Account since its last sync, merge it, and then send what is pending on this device.
 
 #### Scenario: Launch
 - **WHEN** a signed-in user launches MTF with a connection
@@ -81,7 +85,7 @@ When a signed-in device leaves (MTF is hidden or the page is being closed), MTF 
 - **THEN** the change is sent to the server even though the page is gone
 
 ### Requirement: Idle counts as leaving
-When MTF stays visible with no pointer, touch or keyboard input for 2.5 minutes, it SHALL count as leaving and send what is pending. The next input SHALL count as arriving.
+When MTF stays visible for 2.5 minutes with no input, it SHALL count as leaving, whether or not something is pending, and SHALL send what is pending. The next input SHALL count as arriving. Input is a tap or click, a key, the wheel, the pointer moving over MTF, or MTF's window getting the focus back. A pointer event that reports no movement SHALL NOT count.
 
 #### Scenario: PC left open
 - **WHEN** the user edits a Card on the PC and walks away with MTF still open
@@ -91,6 +95,18 @@ When MTF stays visible with no pointer, touch or keyboard input for 2.5 minutes,
 - **WHEN** the user returns to that PC and moves the mouse
 - **THEN** MTF fetches the changes made meanwhile on the phone
 
+#### Scenario: Coming back with nothing pending
+- **WHEN** MTF stayed visible on the PC for more than 2.5 minutes with no input and nothing pending, the user wrote a Card on the phone meanwhile, and then uses the PC again
+- **THEN** the Card appears on the PC with no reload, no tab switch and no Sincronizar ahora
+
+#### Scenario: Second monitor
+- **WHEN** MTF stays visible on one monitor while the user works in another window for more than 2.5 minutes, and then the user switches to MTF with the keyboard
+- **THEN** MTF fetches the changes made meanwhile
+
+#### Scenario: A short pause
+- **WHEN** the user pauses for less than 2.5 minutes and goes on using MTF
+- **THEN** nothing is fetched or sent because of the pause
+
 ### Requirement: Back online sends what is pending
 When the connection comes back on a signed-in device with pending changes, MTF SHALL send them.
 
@@ -99,18 +115,30 @@ When the connection comes back on a signed-in device with pending changes, MTF S
 - **THEN** the pending changes are sent
 
 ### Requirement: Sync now
-Settings → Cuenta SHALL offer "Sincronizar ahora" / "Sync now" while signed in. It SHALL fetch and send at once, as an arrival does.
+Settings → Cuenta SHALL offer "Sincronizar ahora" / "Sync now" while signed in. It SHALL fetch and send at once, whether "Traer lo nuevo al entrar" is on or off.
 
 #### Scenario: Sync now
 - **WHEN** the user activates Sincronizar ahora
 - **THEN** MTF fetches the Account's changes, merges them and sends its pending changes
 
+#### Scenario: Sync now with the option off
+- **WHEN** "Traer lo nuevo al entrar" is off and the user activates Sincronizar ahora
+- **THEN** MTF fetches, merges and sends all the same
+
 ### Requirement: No polling
-MTF SHALL NOT fetch from the server on a timer. The only request MTF repeats on its own while the user works SHALL be a wake-up of the server, at most once every 10 minutes, and only while there are pending changes and MTF is visible; it SHALL NOT read or write any data.
+MTF SHALL NOT fetch from the server on a timer. The only request MTF repeats on its own while the user works SHALL be a wake-up of the server, at most once every 10 minutes, and only while there are pending changes, MTF is visible and the user is not idle; it SHALL NOT read or write any data.
 
 #### Scenario: Reading only
-- **WHEN** a signed-in user keeps MTF open for an hour and changes nothing
+- **WHEN** a signed-in user keeps using MTF for an hour, never pausing for 2.5 minutes, and changes nothing
 - **THEN** no request is made after the arrival's sync
+
+#### Scenario: Nobody there
+- **WHEN** MTF stays open and visible for an hour with nothing pending and nobody uses it
+- **THEN** no request is made during that hour
+
+#### Scenario: Nobody there and the send failed
+- **WHEN** the idle send failed and its retries ended, and nobody uses MTF
+- **THEN** no further request is made, wake-ups included, until the user or the connection comes back
 
 #### Scenario: Writing for a long time
 - **WHEN** a signed-in user keeps editing for 40 minutes without leaving
@@ -329,8 +357,58 @@ Settings → Cuenta and the Account sheet SHALL show, while signed in, when the 
 - **THEN** the Account section shows only the last sync time
 
 ### Requirement: Sync in both languages
-Every sync text (the dialog, the toast, the status, the recovery, the indicator's name) SHALL exist in Spanish and English and follow the current language.
+Every sync text (the dialog, the toast, the status, the option to fetch on arrival and its line, the recovery, the indicator's name) SHALL exist in Spanish and English and follow the current language.
 
 #### Scenario: English
 - **WHEN** the language is English and a sync brings changes
 - **THEN** the toast reads "Your desk is up to date"
+
+#### Scenario: The option in English
+- **WHEN** the language is English and a signed-in user opens Settings
+- **THEN** the option reads "Get what's new on opening"
+
+### Requirement: Fetching on arrival is a choice
+Settings → Cuenta SHALL offer "Traer lo nuevo al entrar" / "Get what's new on opening" with Sí / No while signed in, on by default. It SHALL be remembered on the device across reloads, like the theme. It is a device setting: it SHALL NOT be part of the data document, a Backup or sync, and an Import SHALL leave it as it was. While it is off, a line under it SHALL say, in calm words, that other devices' changes arrive with Sincronizar ahora and that this device's still go up.
+
+#### Scenario: On by default
+- **WHEN** a signed-in user who never touched the option opens Settings
+- **THEN** "Traer lo nuevo al entrar" is set to Sí
+
+#### Scenario: No session
+- **WHEN** a user with no session opens Settings
+- **THEN** the option is not shown
+
+#### Scenario: Kept across reloads
+- **WHEN** the user sets the option to No and reloads MTF
+- **THEN** it is still No, and that launch fetches nothing
+
+#### Scenario: Changing it makes no request
+- **WHEN** the user switches the option on or off
+- **THEN** no request is made, and the next arrival follows the new choice
+
+#### Scenario: Import leaves it
+- **WHEN** the option is off and the user imports a Backup
+- **THEN** the option is still off
+
+### Requirement: With the option off, arriving only sends
+While "Traer lo nuevo al entrar" is off, an arrival SHALL NOT fetch and SHALL send what is pending on this device. Until the device has completed its first sync with the Account, or while an Import or a recovery waits to become the Account's Desk, an arrival SHALL run in full, as with the option on.
+
+#### Scenario: Nothing arrives by itself
+- **WHEN** the option is off, another device changed a Card, and the user opens MTF, returns to it or comes back after idling
+- **THEN** nothing is fetched and the Desk stays as it was
+
+#### Scenario: Earlier pending changes go up
+- **WHEN** the option is off and changes made with no connection are still pending at launch
+- **THEN** they are sent, and nothing is fetched
+
+#### Scenario: Signing in with the option off
+- **WHEN** the option is off and the user signs in, for the first time on this device, to an Account that has notes, on a device with its own notes
+- **THEN** MTF fetches and shows the first sign-in dialog
+
+#### Scenario: Dialog closed without choosing
+- **WHEN** the option is off and the user closed the first sign-in dialog of a new Account without choosing
+- **THEN** the dialog comes back on the next arrival
+
+#### Scenario: Away for too long
+- **WHEN** the option has been off for longer than the server keeps deletions and the user activates Sincronizar ahora
+- **THEN** MTF applies the first sign-in rule, and if the user closes its dialog without choosing, it comes back on the next Sincronizar ahora
