@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MTF — Unir notas (mockup #56)</title>
+<style>
+  /* The app's own fonts, read from this repo; without them the page falls back to system fonts. */
+  @font-face { font-family: Literata; font-weight: 200 900; src: url("../node_modules/@fontsource-variable/literata/files/literata-latin-wght-normal.woff2"); }
+  @font-face { font-family: Literata; font-weight: 200 900; font-style: italic; src: url("../node_modules/@fontsource-variable/literata/files/literata-latin-wght-italic.woff2"); }
+  @font-face { font-family: Figtree; font-weight: 300 900; src: url("../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2"); }
+
+  /* Paper tokens, copied from src/index.css. */
+  :root {
+    --paper: #f5f1ea; --sheet: #fcfaf6; --ink: #2a2724; --ink-2: #4a4540; --pencil: #766e66; --rule: #e3dcd1;
+    --accent: #b85a3a; --accent-ink: #9c4527; --on-accent: #fff;
+    --accent-soft: color-mix(in oklab, var(--accent) 14%, var(--paper));
+    --sage: #5f9460; --sand: #c29236; --sky: #4c84c2;
+    --plum: #8f5cab; --teal: #2f8f86; --rose: #c45a82; --indigo: #5b62c7;
+    --float: rgb(252 250 246 / .86); --scrim: rgb(40 30 20 / .32); --hover: rgb(70 50 30 / .07);
+    --shadow: 0 1px 2px rgb(70 50 30 / .07), 0 8px 20px rgb(70 50 30 / .07);
+    --card-tint: 10%; --area-tint: 17%;
+    --display: Literata, Georgia, serif; --ui: Figtree, system-ui, "Segoe UI", sans-serif;
+    color-scheme: light;
+  }
+  [data-theme="dark"] {
+    --paper: #1c1a18; --sheet: #272421; --ink: #ece6de; --ink-2: #cfc7bd; --pencil: #a39a90; --rule: #3a3530;
+    --accent: #e07b57; --accent-ink: #ee9677; --on-accent: #1c1a18;
+    --sage: #8fc289; --sand: #e2b55a; --sky: #7db0e6;
+    --plum: #bb88d6; --teal: #5cc3b7; --rose: #ec88a8; --indigo: #979cf2;
+    --float: rgb(39 36 33 / .86); --scrim: rgb(0 0 0 / .5); --hover: rgb(255 255 255 / .07);
+    --shadow: 0 1px 0 rgb(255 255 255 / .03), 0 10px 24px rgb(0 0 0 / .35);
+    --card-tint: 14%; --area-tint: 14%;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  button, input { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  /* ---------- The page around the mockup ---------- */
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 400 15px/1.5 var(--ui); }
+  .page { max-width: 1320px; margin: 0 auto; padding: 24px 20px 80px; }
+  .page h1 { font: 600 28px/1.2 var(--display); margin: 0 0 4px; }
+  .page h2 { font: 600 22px/1.25 var(--display); margin: 52px 0 4px; }
+  .lead { margin: 0 0 16px; color: var(--ink-2); max-width: 68ch; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 14px 0; }
+  .field { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--pencil); }
+  .seg { display: inline-flex; flex-wrap: wrap; background: var(--hover); border-radius: 12px; padding: 3px; }
+  .seg button { padding: 6px 12px; border-radius: 9px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .verdict { font-size: 14px; font-weight: 600; }
+  .verdict[data-bad]::before { content: "✕ "; }
+  .verdict:not([data-bad])::before { content: "✓ "; }
+  .grid { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+  .option { flex: 0 1 auto; }
+  .option > header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+  .option > header b { font-size: 16px; }
+  .option > p { max-width: 360px; font-size: 14px; color: var(--ink-2); margin: 8px 0; }
+  .pick { padding: 6px 12px; border-radius: 9px; background: var(--hover); font-size: 13.5px; font-weight: 600; }
+  .pick[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .rec { font-size: 12.5px; font-weight: 600; color: var(--pencil); }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+  th, td { text-align: left; padding: 10px 14px 10px 0; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+  th { font-size: 13px; color: var(--pencil); font-weight: 600; }
+  .scroll { overflow-x: auto; }
+
+  /* ---------- The screen ---------- */
+  .stage { overflow: hidden; }
+  .screen { position: relative; overflow: hidden; background: var(--paper); border: 1px solid var(--rule); border-radius: 22px; container-type: inline-size; transform-origin: 0 0; user-select: none; }
+  .screen.strip { border-radius: 14px; }
+  .desk { position: absolute; inset: 0; touch-action: none; cursor: grab; }
+  .world { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+  .world.flying { transition: transform .5s cubic-bezier(.3,.7,.2,1); }
+  .area { position: absolute; }
+  .area::before { content: ""; position: absolute; inset: -40px -60px; border-radius: 48% 52% 46% 54% / 52% 44% 56% 48%;
+    background: radial-gradient(ellipse at 50% 45%, color-mix(in oklab, var(--b) var(--area-tint), transparent) 0%, color-mix(in oklab, var(--b) calc(var(--area-tint) * .5), transparent) 45%, transparent 72%); }
+  .area span { position: absolute; top: 18px; left: 54px; font: italic 500 68px/1 var(--display); color: color-mix(in oklab, var(--b) 75%, var(--ink)); }
+
+  .brand { position: absolute; top: 16px; left: 18px; font: italic 600 26px/1 var(--display); letter-spacing: -.01em; margin: 0; pointer-events: none; white-space: nowrap; }
+  .brand small { font: 500 12.5px var(--ui); letter-spacing: 0; color: var(--pencil); }
+  .pill, .dock { display: flex; align-items: center; border-radius: 999px; background: var(--float); box-shadow: var(--shadow); backdrop-filter: blur(10px); }
+  .pill { position: absolute; top: 12px; right: 14px; gap: 4px; padding: 4px; }
+  .icon { display: grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 999px; color: var(--ink-2); padding: 0; }
+  button.icon:not([aria-pressed="true"]):hover { background: var(--hover); }
+  button.icon[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .count { display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 13px 0 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; }
+  .count svg { fill: currentColor; }
+  .dockbox { position: absolute; left: 14px; right: 84px; bottom: 18px; display: flex; justify-content: center; pointer-events: none; }
+  .dock { pointer-events: auto; max-width: 100%; overflow-x: auto; gap: 2px; padding: 5px; scrollbar-width: none; }
+  .dock::-webkit-scrollbar, .names::-webkit-scrollbar { display: none; }
+  .dock button:not(.icon) { display: flex; align-items: center; gap: 7px; height: 38px; padding: 0 12px; flex: none; border-radius: 999px; font-weight: 500; color: var(--ink-2); white-space: nowrap; }
+  .dock button:not(.icon):hover { background: var(--hover); }
+  .dock i { width: 8px; height: 8px; border-radius: 50%; background: var(--b); }
+  .dock hr { width: 1px; height: 22px; margin: 0 4px; border: 0; background: var(--rule); flex: none; }
+  .add { position: absolute; right: 16px; bottom: 16px; width: 58px; height: 58px; display: grid; place-items: center; border-radius: 50%; background: var(--ink); color: var(--paper); box-shadow: 0 8px 22px rgb(0 0 0 / .22); }
+  @container (max-width: 520px) { .dockbox { left: 10px; right: 82px; justify-content: flex-start; } }
+  /* Already too tight at 320 px today, with no clip: only "MTF" stays there. */
+  @container (max-width: 340px) { .brand small { display: none; } }
+  /* Only in the pill option: the brand's second half gives its room to the clip. */
+  @container (max-width: 420px) { .place-pill .brand small { display: none; } }
+
+  /* The joining bar and the group bar: same place, one at a time. */
+  .bar { position: absolute; left: 50%; bottom: 84px; translate: -50% 0; display: flex; align-items: center; gap: 6px; width: max-content; max-width: calc(100% - 20px); padding: 8px; border-radius: 16px; background: var(--sheet); border: 1px solid var(--rule); box-shadow: var(--shadow); }
+  .bar b { padding: 0 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .btn { height: 38px; padding: 0 14px; border-radius: 10px; background: var(--hover); font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .btn.main { background: var(--ink); color: var(--paper); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .names { display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  .names button { height: 38px; padding: 0 12px; flex: none; display: flex; align-items: center; gap: 6px; border-radius: 10px; font-size: 14px; font-weight: 500; white-space: nowrap; color: var(--ink-2); }
+  .names button:first-child { font-weight: 700; color: var(--ink); background: var(--hover); }
+  .names span { flex: none; padding: 0 8px; font-size: 13px; color: var(--pencil); white-space: nowrap; }
+  .toast { position: absolute; left: 16px; right: 16px; bottom: 92px; display: flex; justify-content: center; pointer-events: none; }
+  .toast.up { bottom: 152px; }
+  .toast p { margin: 0; padding: 12px 18px; border-radius: 16px; background: var(--ink); color: var(--paper); font: 600 16px/1.3 var(--display); text-align: center; }
+
+  /* ---------- A Card ---------- */
+  .card { --s: 1; position: relative; width: 236px; padding: 14px 15px 12px; border-radius: 14px; border: 1px solid color-mix(in oklab, var(--b) 18%, transparent); background: color-mix(in oklab, var(--b) var(--card-tint), var(--sheet)); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; cursor: pointer; }
+  .world .card { position: absolute; rotate: var(--tilt); }
+  .card h3 { font: 600 16.5px/1.3 var(--display); margin: 0; padding-right: 18px; overflow-wrap: anywhere; }
+  .card ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 14.5px; line-height: 1.4; }
+  .card li { display: flex; gap: 9px; }
+  .box { width: 18px; height: 18px; margin-top: 1px; flex: none; border-radius: 5px; border: 1.5px solid var(--pencil); display: grid; place-items: center; }
+  .done .box { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .done { color: var(--pencil); text-decoration: line-through; }
+  .foot { font-size: 12.5px; color: var(--pencil); }
+  .tojar { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px 2px 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .card .i-pin { position: absolute; top: 13px; right: 12px; fill: currentColor; color: var(--pencil); }
+  .card.won { border: 1.5px solid color-mix(in oklab, var(--accent) 70%, transparent); background: color-mix(in oklab, var(--accent) 10%, color-mix(in oklab, var(--b) var(--card-tint), var(--sheet))); }
+  .card.won h3 { color: var(--accent-ink); }
+  .seal { position: absolute; top: -12px; right: -10px; width: 34px; height: 34px; rotate: -12deg; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 3px var(--paper); }
+  .seal svg { stroke-width: 3; }
+  .card .big { display: none; }
+  .far .card { padding: 22px; }
+  .far .card > :not(.big, .seal, .chosen, .clip) { display: none; }
+  .far .card .big { display: block; margin: 0; font: 600 34px/1.2 var(--display); overflow-wrap: anywhere; }
+  .far .won .big { color: var(--accent-ink); }
+  .card.hit { box-shadow: 0 0 0 3px var(--ink), var(--shadow); }
+  .card.dim { opacity: .18; }
+  .card.picked { box-shadow: 0 0 0 4px var(--ink), var(--shadow); }
+  .chosen { position: absolute; top: -13px; left: -13px; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--ink); color: var(--paper); box-shadow: 0 0 0 3px var(--paper); }
+  .chosen svg { stroke-width: 3; }
+  .far .chosen { width: 60px; height: 60px; top: -22px; left: -22px; }
+  .far .chosen svg { width: 34px; height: 34px; }
+
+  /* The clip, in three looks. The class sits on an ancestor. */
+  .clip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 0; font-size: 13px; font-weight: 600; color: var(--ink-2); text-align: left; }
+  .clip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .look-tag .clip { align-self: flex-start; height: 28px; padding: 0 11px 0 8px; border-radius: 999px; background: color-mix(in oklab, var(--b) 24%, var(--sheet)); }
+  .look-tab .clip { position: absolute; left: 14px; bottom: calc(100% - 1px); max-width: 190px; height: 28px; padding: 0 11px 0 8px; border-radius: 10px 10px 0 0; border: 1px solid color-mix(in oklab, var(--b) 18%, transparent); border-bottom: 0; background: color-mix(in oklab, var(--b) 24%, var(--sheet)); }
+  .look-paper .clip { align-self: flex-start; height: 24px; }
+  .look-paper .clip svg { position: absolute; top: -14px; left: 14px; width: 30px; height: 30px; rotate: -8deg; stroke-width: 1.5; color: var(--ink-2); }
+  .look-paper .card { padding-top: 20px; }
+  .far .clip { font-size: 24px; }
+  .far .clip svg { width: 32px; height: 32px; }
+  .far .clip.joined span { display: none; }
+  .far .clip .unit { display: none; }
+  .look-tag.far .clip, .look-tag .far .clip { height: 46px; padding: 0 10px; }
+  .look-tab.far .clip, .look-tab .far .clip { height: 46px; padding: 0 12px; }
+  .look-paper.far .clip svg, .look-paper .far .clip svg { width: 56px; height: 56px; top: -26px; }
+  .look-paper.far .clip.joined, .look-paper .far .clip.joined { position: absolute; top: 0; left: 0; height: 0; }
+  .look-paper.far .card, .look-paper .far .card { padding-top: 36px; }
+
+  /* One clip color per group, and the Purpose drawn as a small stack of sheets. */
+  .tint-group .clip svg, .tint-group .names .i-clip { color: var(--g); stroke-width: 2.25; }
+  .tint-group.look-tag .clip svg, .tint-group .look-tag .clip svg, .tint-group .names .i-clip { width: 20px; height: 20px; padding: 3px; border-radius: 50%; background: var(--g); color: var(--sheet); }
+  .tint-group.look-tag .clip, .tint-group .look-tag .clip { padding-left: 4px; }
+  .tint-group.look-tag .far .clip, .tint-group .look-tag .far .clip, .tint-group.look-tag.far .clip { padding: 0; gap: 10px; background: none; }
+  .tint-group.look-tag .far .clip svg, .tint-group .look-tag .far .clip svg, .tint-group.look-tag.far .clip svg { width: 46px; height: 46px; padding: 8px; }
+  .tint-group .card.purpose { --edge: color-mix(in oklab, var(--b) 45%, var(--sheet)); --stack: 5px 5px 0 -1px var(--sheet), 5px 5px 0 0 var(--edge), 10px 10px 0 -1px var(--sheet), 10px 10px 0 0 var(--edge); box-shadow: var(--stack); }
+  .tint-group .card.purpose.hit { box-shadow: 0 0 0 3px var(--ink), var(--stack); }
+  .tint-group .card.purpose.picked { box-shadow: 0 0 0 4px var(--ink), var(--stack); }
+
+  /* ---------- The sheet ---------- */
+  .scrim { position: absolute; inset: 0; background: var(--scrim); display: flex; align-items: flex-end; justify-content: center; }
+  .sheet { width: min(600px, 100%); max-height: 92%; overflow-y: auto; padding: 14px 20px 18px; border-radius: 20px 20px 0 0; background: var(--sheet); display: flex; flex-direction: column; gap: 12px; }
+  @container (min-width: 720px) { .scrim { align-items: center; } .sheet { border-radius: 18px; } }
+  .sheet header { display: flex; align-items: center; justify-content: space-between; margin-right: -8px; }
+  .sheet h4 { margin: 0; font: 600 23px/1.2 var(--display); }
+  .sheet input { width: 100%; height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--rule); background: var(--sheet); outline: 0; font-size: 16px; }
+  .sheet input:focus { border-color: var(--ink); }
+  .sheet .or { margin: 0; font-size: 14px; color: var(--pencil); }
+  .choice { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px; border-radius: 12px; background: var(--hover); text-align: left; font-weight: 500; }
+  .choice small { margin-left: auto; color: var(--pencil); font-size: 13px; }
+  .choice[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ink); }
+  .sheet .end { display: flex; justify-content: flex-end; gap: 8px; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border-radius: 12px; background: var(--hover); font-weight: 500; }
+  .row .btn { margin-left: auto; height: 34px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Unir notas que van juntas</h1>
+  <p class="lead">Mockup de #56. Tocá el clip, elegí dos notas o más y tocá Unir. Las opciones que marques más abajo se ven en esta pantalla.</p>
+
+  <div class="controls">
+    <label class="field">Ancho <span class="seg" data-setting="width"></span></label>
+    <label class="field">Tema <span class="seg" data-setting="theme"></span></label>
+    <label class="field">Avioncito de sync <span class="seg" data-setting="sync"></span></label>
+    <label class="field">Zoom <span class="seg" data-setting="zoom"></span></label>
+    <button class="btn" id="restart" type="button">Empezar de nuevo</button>
+  </div>
+  <p class="verdict" id="verdict"></p>
+  <div class="stage"><div class="screen" id="screen"></div></div>
+
+  <h2>1. Dónde va el botón del clip</h2>
+  <p class="lead">En 360 px, con el avioncito de sincronización a la vista, que es cuando menos lugar queda.</p>
+  <div class="grid" id="places"></div>
+
+  <h2>2. Cómo se ve el clip en una nota</h2>
+  <p class="lead">De cerca y de lejos: una nota unida, una fijada, una terminada y la que las reúne. La última muestra la marca de elegida.</p>
+  <div id="looks"></div>
+
+  <h2>3. Cómo se distingue un grupo de otro</h2>
+  <p class="lead">Dos grupos mezclados, "Viaje a Chile" y "Navidad", de cerca y de lejos.</p>
+  <div id="groups"></div>
+
+  <h2>4. Qué palabra usamos</h2>
+  <p class="lead">Aparece en la pregunta al unir y en el editor de una nota unida.</p>
+  <div class="scroll"><table id="words"></table></div>
+</div>
+
+<script>
+const ICONS = {
+  clip: '<path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/>',
+  search: '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
+  star: '<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',
+  send: '<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/>',
+  dots: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  scan: '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  grid: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+  jar: '<path d="M7.5 2.7h9M8.4 5.7h7.2M6.3 8.1c-1.2 0-1.8.6-1.8 1.8v9.3c0 1.35.75 2.1 2.1 2.1h10.8c1.35 0 2.1-.75 2.1-2.1V9.9c0-1.2-.6-1.8-1.8-1.8z"/>',
+}
+const icon = (name, size = 20) => `<svg class="i-${name}" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`
+const notes = (n) => `<b style="font:inherit">${n}</b><i class="unit" style="font-style:normal"> ${n === 1 ? 'nota' : 'notas'}</i>`
+const safe = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
+const $ = (selector, root = document) => root.querySelector(selector)
+
+/* ---------- Options ---------- */
+const PLACES = {
+  dock: { name: 'En la barra de abajo', note: 'Queda cerca del pulgar y al lado de la barra que abre. Arriba no cambia nada. Las Áreas se corren un lugar.' },
+  pill: { name: 'Arriba, al lado de la lupa', note: 'Para que entre hay que esconder "By Zynis" en pantallas angostas. En 320 px, con el avioncito, igual se pisa.' },
+}
+const LOOKS = {
+  tag: { name: 'Etiqueta', note: 'Una etiqueta al pie de la nota. La nota crece un renglón.' },
+  tab: { name: 'Solapa', note: 'Asoma arriba, como en una carpeta. La nota no crece, pero puede tapar la de arriba.' },
+  paper: { name: 'Clip de papel', note: 'Un clip enganchado en el borde y el nombre al pie.' },
+}
+const WORDS = {
+  none: { name: 'Ninguna', question: '¿Para qué van juntas?', which: '¿Con cuál se quedan?', row: 'Va con', en: 'What do they go together for?' },
+  fin: { name: 'Fin', question: '¿Cuál es el fin?', which: '¿Con qué fin se quedan?', row: 'Fin:', en: 'What is the purpose?' },
+  proposito: { name: 'Propósito', question: '¿Cuál es el propósito?', which: '¿Con qué propósito se quedan?', row: 'Propósito:', en: 'What is the purpose?' },
+  objetivo: { name: 'Objetivo', question: '¿Cuál es el objetivo?', which: '¿Con qué objetivo se quedan?', row: 'Objetivo:', en: 'What is the goal?' },
+}
+const GROUPS = {
+  color: { name: 'Un color de clip por grupo', note: 'Mismo color, mismo grupo. La nota que reúne se ve como una pila de hojas.' },
+  names: { name: 'Solo el nombre', note: 'Hay que leer cada etiqueta. De lejos todos los clips son iguales.' },
+}
+const RECOMMENDED = { place: 'dock', look: 'tag', groups: 'color', word: 'none' }
+const settings = { width: '360', theme: 'light', sync: 'on', zoom: 'near', ...RECOMMENDED }
+const SEGMENTS = {
+  width: { 320: '320', 360: '360', 390: '390', 1280: '1280' },
+  theme: { light: 'Claro', dark: 'Oscuro' },
+  sync: { on: 'Se ve', off: 'No' },
+  zoom: { near: 'Cerca', far: 'Lejos' },
+}
+
+/* ---------- Desk data ---------- */
+const AREAS = [
+  { id: 'trabajo', name: 'Trabajo', color: 'sky', x: 0, y: 0, w: 640, h: 620 },
+  { id: 'vida', name: 'Vida', color: 'sage', x: 760, y: 0, w: 640, h: 620 },
+  { id: 'recordar', name: 'Recordar', color: 'sand', x: 380, y: 720, w: 640, h: 560 },
+]
+const firstCards = () => [
+  { id: 'pasajes', area: 'trabajo', title: 'Pasajes', x: 50, y: 130, tilt: -1.4, purposeId: 'chile', items: [['Comparar precios', 1], ['Pedir los días', 0]] },
+  { id: 'informe', area: 'trabajo', title: 'Informe de octubre', x: 330, y: 150, tilt: 1.1, items: [['Juntar los números', 1], ['Mandarlo', 1]] },
+  { id: 'reunion', area: 'trabajo', title: 'Preguntas para la reunión', x: 60, y: 380, tilt: .8, items: [['¿Quién sigue?', 0]] },
+  { id: 'brindis', area: 'trabajo', title: 'Brindis del equipo', x: 340, y: 370, tilt: -1, purposeId: 'navidad', items: [['Elegir el lugar', 0]] },
+  { id: 'valija', area: 'vida', title: 'Valija', x: 800, y: 130, tilt: 1.3, purposeId: 'chile', items: [['Campera', 0], ['Cargador', 0]] },
+  { id: 'hotel', area: 'vida', title: 'Hotel', x: 1080, y: 160, tilt: -.9, pinned: true, purposeId: 'chile', items: [['Reservar', 0]] },
+  { id: 'menu', area: 'vida', title: 'Menú del 24', x: 820, y: 370, tilt: -1.2, purposeId: 'navidad', items: [['Pan dulce', 0]] },
+  { id: 'seguro', area: 'vida', title: 'Seguro del auto', x: 1090, y: 380, tilt: .9, items: [['Pedir cotización', 0]] },
+  { id: 'chile', area: 'recordar', title: 'Viaje a Chile', x: 430, y: 1040, tilt: -.8, items: [] },
+  { id: 'navidad', area: 'recordar', title: 'Navidad', x: 430, y: 860, tilt: 1, items: [] },
+  { id: 'regalos', area: 'recordar', title: 'Regalos', x: 710, y: 850, tilt: -1.5, purposeId: 'navidad', items: [['Mamá', 0], ['Sofi', 0]] },
+  { id: 'tarjetas', area: 'recordar', title: 'Tarjetas', x: 0, y: 0, tilt: 0, purposeId: 'navidad', items: [], jarred: true },
+]
+let cards, chosen, groupId, sheet, toast, view
+
+const byId = (id) => cards.find((card) => card.id === id)
+const joinedTo = (id) => cards.filter((card) => card.purposeId === id)
+const purposeOf = (card) => card.purposeId ?? (joinedTo(card.id).length ? card.id : null)
+/* First free color, kept for as long as the group exists. */
+const GROUP_COLORS = ['plum', 'teal', 'rose', 'indigo']
+let groupColors = {}
+const groupColor = (id) => (groupColors[id] ??= GROUP_COLORS.find((color) => !Object.values(groupColors).includes(color)) ?? GROUP_COLORS[0])
+const colorOf = (card) => AREAS.find((area) => area.id === card.area).color
+const isWon = (card) => card.items.length > 0 && card.items.every(([, done]) => done)
+
+/* ---------- Pieces ---------- */
+function clipHtml(card, group) {
+  if (group.name) return `<button class="clip joined" type="button" data-clip="${card.id}" aria-label="Ver las notas de ${safe(group.name)}">${icon('clip', 15)}<span>${safe(group.name)}</span></button>`
+  if (group.count) return `<button class="clip" type="button" data-clip="${card.id}" aria-label="Ver las notas que van con esta">${icon('clip', 15)}<span>${notes(group.count)}</span></button>`
+  return ''
+}
+function cardHtml(card, { group = {}, classes = '', style = '', color } = {}) {
+  if (group.count) classes += ' purpose'
+  const won = isWon(card)
+  const items = card.items.map(([text, done]) => `<li class="${done ? 'done' : ''}"><span class="box">${done ? icon('check', 12) : ''}</span>${safe(text)}</li>`).join('')
+  const foot = won ? `<span class="tojar">${icon('jar', 15)}Llevala al frasco</span>` : `${card.items.filter(([, done]) => done).length}/${card.items.length}`
+  return `<article class="card ${won ? 'won' : ''} ${classes}" tabindex="0" data-card="${card.id}" style="--b:var(--${color ?? colorOf(card)});--g:var(--${group.color ?? 'pencil'});${style}">
+    <p class="big">${safe(card.title)}</p>
+    ${won ? `<span class="seal">${icon('check', 18)}</span>` : ''}
+    ${classes.includes('picked') ? `<span class="chosen">${icon('check', 18)}</span>` : ''}
+    ${card.pinned ? icon('pin', 14) : ''}
+    <h3>${safe(card.title)}</h3>
+    ${items ? `<ul>${items}</ul><div class="foot">${foot}</div>` : ''}
+    ${clipHtml(card, group)}
+  </article>`
+}
+const clipButton = (on) => `<button class="icon" type="button" data-do="join" aria-label="Unir notas" title="Unir notas" aria-pressed="${on}">${icon('clip')}</button>`
+const pillHtml = (place, on, sync) => `<h1 class="brand" data-float="título">MTF <small>By Zynis</small></h1>
+  <div class="pill" data-float="botones de arriba">
+    ${sync ? `<span class="icon" title="Sincronizando">${icon('send', 18)}</span>` : ''}
+    <button class="icon" type="button" aria-label="Buscar">${icon('search')}</button>
+    ${place === 'pill' ? clipButton(on) : ''}
+    <span class="count">${icon('star', 17)}48</span>
+    <span class="icon">${icon('dots')}</span>
+  </div>`
+const dockHtml = (place, on) => `<div class="dockbox"><nav class="dock" data-float="barra de abajo">
+    ${place === 'dock' ? clipButton(on) + '<hr>' : ''}
+    ${AREAS.map((area) => `<button type="button" data-fly="${area.id}" style="--b:var(--${area.color})"><i></i>${area.name}</button>`).join('')}
+    <hr><button type="button">${icon('jar', 16)}Frasco</button>
+    <button type="button" data-do="all">${icon('scan', 16)}Ver todo</button>
+    ${on ? '' : `<button type="button">${icon('grid', 16)}Ordenar</button>`}
+  </nav></div>
+  ${on ? '' : `<button class="add" type="button" aria-label="Nueva tarjeta" data-float="botón +">${icon('plus', 24)}</button>`}`
+
+function joiningBar() {
+  const n = chosen.length
+  return `<div class="bar" data-float="barra de unir"><b>${n === 0 ? 'Tocá las notas' : n === 1 ? '1 elegida' : `${n} elegidas`}</b>
+    <button class="btn" type="button" data-do="cancel">Cancelar</button>
+    <button class="btn main" type="button" data-do="ask" ${n < 2 ? 'disabled' : ''}>Unir</button></div>`
+}
+function groupBar() {
+  const group = joinedTo(groupId)
+  const inJar = group.filter((card) => card.jarred).length
+  const names = [byId(groupId), ...group.filter((card) => !card.jarred)]
+  return `<div class="bar" data-float="barra del grupo" style="--g:var(--${groupColor(groupId)})"><div class="names">
+    ${names.map((card, i) => `<button type="button" data-goto="${card.id}">${i ? '' : icon('clip', 15)}${safe(card.title)}</button>`).join('')}
+    ${inJar ? `<span>${inJar} en el frasco</span>` : ''}</div>
+    <button class="icon" type="button" data-do="ungroup" aria-label="Dejar de ver juntas">${icon('x')}</button></div>`
+}
+function sheetHtml() {
+  const word = WORDS[settings.word]
+  const head = (title) => `<header><h4>${safe(title)}</h4><button class="icon" type="button" data-do="close" aria-label="Cerrar">${icon('x')}</button></header>`
+  const choice = (card, small = '') => `<button class="choice" type="button" data-choice="${card.id}" aria-pressed="${sheet.pick === card.id}">${safe(card.title)}<small>${small}</small></button>`
+  const body = {
+    name: () => `${head(word.question)}
+      <input id="name" placeholder="Por ejemplo, Viaje a Chile" aria-label="${word.question}" value="${safe(sheet.name)}" autocomplete="off">
+      <p class="or">O elegí una de estas notas para que reúna a las demás:</p>
+      ${chosen.map((id) => choice(byId(id))).join('')}
+      <div class="end"><button class="btn main" type="button" data-do="confirm" ${sheet.name.trim() || sheet.pick ? '' : 'disabled'}>Unir</button></div>`,
+    which: () => `${head(word.which)}
+      ${sheet.options.map((id) => choice(byId(id), notes(joinedTo(id).length))).join('')}
+      <div class="end"><button class="btn main" type="button" data-do="confirm" ${sheet.pick ? '' : 'disabled'}>Unir</button></div>`,
+    card: () => {
+      const card = byId(sheet.id)
+      const count = joinedTo(card.id).length
+      return `${head(card.title)}
+        ${card.purposeId ? `<div class="row">${icon('clip', 16)}<span>${word.row} <b>${safe(byId(card.purposeId).title)}</b></span><button class="btn" type="button" data-do="leave">Quitar</button></div>` : ''}
+        ${count ? `<div class="row">${icon('clip', 16)}<span>${count === 1 ? '1 nota va' : `${count} notas van`} con esta</span></div>` : ''}
+        <p class="or">El resto del editor queda como está hoy.</p>`
+    },
+  }
+  return `<div class="scrim"><section class="sheet" role="dialog" aria-label="Mockup">${body[sheet.kind]()}</section></div>`
+}
+
+const tint = (key = settings.groups) => (key === 'color' ? 'tint-group' : '')
+
+/* ---------- The live screen ---------- */
+const screen = $('#screen')
+const size = () => ({ w: Number(settings.width), h: settings.width === '1280' ? 760 : 700 })
+const applyView = () => {
+  const world = $('.world', screen)
+  world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.s})`
+  world.classList.toggle('far', view.s < .55)
+}
+function fly(rect, scale) {
+  const { w, h } = size()
+  const s = scale ?? Math.min((w - 24) / rect.w, (h - 160) / rect.h, 1)
+  view = { s, x: w / 2 - (rect.x + rect.w / 2) * s, y: 70 + (h - 230) / 2 - (rect.y + rect.h / 2) * s }
+  settings.zoom = s < .55 ? 'far' : 'near'
+  $('.world', screen).classList.add('flying')
+  applyView()
+  renderSegments()
+}
+const flyArea = (id) => { const area = AREAS.find((a) => a.id === id); fly(area, size().w < 640 ? .62 : 1) }
+const flyAll = () => fly({ x: -40, y: -30, w: 1480, h: 1330 })
+
+function worldHtml() {
+  const marks = (card) => {
+    const group = groupId && purposeOf(card) === groupId
+    return [chosen?.includes(card.id) && 'picked', groupId && (group ? 'hit' : 'dim')].filter(Boolean).join(' ')
+  }
+  return AREAS.map((a) => `<div class="area" style="--b:var(--${a.color});left:${a.x}px;top:${a.y}px;width:${a.w}px;height:${a.h}px"><span>${a.name}</span></div>`).join('') +
+    cards.filter((card) => !card.jarred).map((card) => cardHtml(card, {
+      group: { name: card.purposeId && byId(card.purposeId).title, count: joinedTo(card.id).length, color: purposeOf(card) && groupColor(purposeOf(card)) },
+      classes: marks(card),
+      style: `left:${card.x}px;top:${card.y}px;--tilt:${card.tilt}deg`,
+    })).join('')
+}
+function render() {
+  const { w, h } = size()
+  const on = chosen !== null
+  const scrolled = $('.dock', screen)?.scrollLeft ?? 0
+  screen.className = `screen look-${settings.look} place-${settings.place} ${tint()}`
+  screen.style.cssText = `width:${w}px;height:${h}px`
+  screen.innerHTML = `<div class="desk"><div class="world">${worldHtml()}</div></div>
+    ${pillHtml(settings.place, on, settings.sync === 'on')}${dockHtml(settings.place, on)}
+    ${on ? joiningBar() : groupId ? groupBar() : ''}
+    ${toast ? `<div class="toast ${on || groupId ? 'up' : ''}"><p data-float="aviso">${safe(toast)}</p></div>` : ''}
+    ${sheet ? sheetHtml() : ''}`
+  $('.dock', screen).scrollLeft = scrolled
+  applyView()
+  fitStage()
+  judge()
+}
+/** Shrinks a screen wider than the page, so 1280 px fits. */
+function fitStage() {
+  const { w, h } = size()
+  const k = Math.min(1, $('.stage').clientWidth / w)
+  screen.style.transform = k < 1 ? `scale(${k})` : ''
+  $('.stage').style.height = `${h * k}px`
+}
+/** Which floating controls overlap, by their real boxes. */
+function overlaps(root) {
+  const floats = [...root.querySelectorAll('[data-float]')].map((el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    return { name: el.dataset.float, box: el.matches('.brand') ? range.getBoundingClientRect() : el.getBoundingClientRect() }
+  })
+  return floats.flatMap((a, i) => floats.slice(i + 1).filter((b) => a.box.left < b.box.right && b.box.left < a.box.right && a.box.top < b.box.bottom && b.box.top < a.box.bottom).map((b) => `${a.name} y ${b.name}`))
+}
+function showVerdict(el, found) {
+  el.toggleAttribute('data-bad', found.length > 0)
+  el.textContent = found.length ? `Se pisan: ${found.join(', ')}` : 'Nada se pisa'
+}
+const judge = () => showVerdict($('#verdict'), overlaps(screen))
+
+let toastTimer
+function say(text) {
+  toast = text
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => { toast = null; render() }, 3200)
+}
+
+/* ---------- Joining ---------- */
+function ask() {
+  const purposes = [...new Set(chosen.map((id) => purposeOf(byId(id))).filter(Boolean))]
+  if (purposes.length === 0) sheet = { kind: 'name', name: '', pick: null }
+  else if (purposes.length > 1) sheet = { kind: 'which', options: purposes, pick: null }
+  else if (chosen.every((id) => purposeOf(byId(id)) === purposes[0])) say('Ya van juntas')
+  else joinTo(purposes[0])
+}
+function joinTo(purposeId) {
+  const absorbed = chosen.flatMap((id) => (id === purposeId ? [] : joinedTo(id).map((card) => card.id)))
+  for (const id of [...chosen, ...absorbed]) if (id !== purposeId) byId(id).purposeId = purposeId
+  delete byId(purposeId).purposeId
+  chosen = null
+  sheet = null
+  groupId = purposeId
+  say(`Van juntas: ${byId(purposeId).title}`)
+}
+function confirmSheet() {
+  if (sheet.pick) return joinTo(sheet.pick)
+  const { w, h } = size()
+  const x = (w / 2 - view.x) / view.s - 118
+  const area = AREAS.reduce((best, a) => (Math.abs(a.x + a.w / 2 - x) < Math.abs(best.x + best.w / 2 - x) ? a : best))
+  const id = `new-${cards.length}`
+  cards.push({ id, area: area.id, title: sheet.name.trim(), x, y: (h / 2 - view.y) / view.s - 60, tilt: 1, items: [] })
+  joinTo(id)
+}
+const ACTIONS = {
+  join: () => { chosen = chosen ? null : []; groupId = null },
+  cancel: () => { chosen = null },
+  ask,
+  confirm: confirmSheet,
+  close: () => { sheet = null },
+  ungroup: () => { groupId = null },
+  leave: () => { delete byId(sheet.id).purposeId; sheet = null },
+  all: flyAll,
+}
+function tapCard(id) {
+  if (!chosen) sheet = { kind: 'card', id }
+  else chosen = chosen.includes(id) ? chosen.filter((other) => other !== id) : [...chosen, id]
+}
+function press(target) {
+  const el = target.closest('[data-do],[data-fly],[data-goto],[data-choice],[data-clip],[data-card]')
+  if (!el) return
+  const { do: action, fly: areaId, goto, choice, clip } = el.dataset
+  if (action) ACTIONS[action]()
+  else if (areaId) return flyArea(areaId)
+  else if (goto) { const { x, y } = byId(goto); return fly({ x, y, w: 236, h: 160 }, 1) }
+  else if (choice) sheet.pick = sheet.pick === choice ? null : choice
+  else if (clip && !chosen) { const id = purposeOf(byId(clip)); groupId = groupId === id ? null : id }
+  else tapCard(el.closest('[data-card]').dataset.card)
+  render()
+}
+
+/* A drag pans, wherever it starts; a press that stays put is a tap. */
+let drag = null
+screen.addEventListener('pointerdown', (event) => {
+  if (event.target.closest('.desk')) drag = { x: event.clientX, y: event.clientY, from: { ...view }, moved: false }
+})
+addEventListener('pointermove', (event) => {
+  if (!drag) return
+  const dx = event.clientX - drag.x, dy = event.clientY - drag.y
+  if (!drag.moved && Math.hypot(dx, dy) < 6) return
+  drag.moved = true
+  view = { ...view, x: drag.from.x + dx, y: drag.from.y + dy }
+  $('.world', screen).classList.remove('flying')
+  applyView()
+})
+addEventListener('pointerup', () => setTimeout(() => { drag = null }))
+screen.addEventListener('click', (event) => { if (!drag?.moved) press(event.target) })
+screen.addEventListener('wheel', (event) => {
+  if (!event.target.closest('.desk')) return
+  event.preventDefault()
+  const box = screen.getBoundingClientRect(), k = box.width / size().w
+  const px = (event.clientX - box.left) / k, py = (event.clientY - box.top) / k
+  const s = Math.max(.15, Math.min(1.4, view.s * Math.exp(-event.deltaY / 500)))
+  view = { s, x: px - (px - view.x) * (s / view.s), y: py - (py - view.y) * (s / view.s) }
+  $('.world', screen).classList.remove('flying')
+  applyView()
+}, { passive: false })
+screen.addEventListener('input', (event) => {
+  sheet.name = event.target.value
+  sheet.pick = null
+  $('[data-do="confirm"]', screen).disabled = !sheet.name.trim()
+  screen.querySelectorAll('.choice').forEach((el) => el.setAttribute('aria-pressed', false))
+})
+addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && event.target.id === 'name' && sheet.name.trim()) { confirmSheet(); render() }
+  if (event.key === 'Enter' && event.target.matches('.card') && screen.contains(event.target)) press(event.target)
+  if (event.key === 'Escape') { if (sheet) sheet = null; else if (chosen) chosen = null; else groupId = null; render() }
+})
+
+/* ---------- The option sections ---------- */
+const pickButton = (setting, key) => `<button class="pick" type="button" data-pick="${setting}:${key}" aria-pressed="${settings[setting] === key}">${settings[setting] === key ? 'Elegida' : 'Usar esta'}</button>${RECOMMENDED[setting] === key ? '<span class="rec">&nbsp; Recomendada</span>' : ''}`
+
+function renderPlaces() {
+  $('#places').innerHTML = Object.entries(PLACES).map(([key, { name, note }]) => `<section class="option"><header><b>${name}</b>${pickButton('place', key)}</header>
+    ${[360, 320].map((w) => `<div class="screen strip place-${key}" style="width:${w}px;height:156px;margin-bottom:6px">${pillHtml(key, false, true)}${dockHtml(key, false)}</div><p class="verdict" style="margin:0 0 14px"></p>`).join('')}
+    <p>${note}</p></section>`).join('')
+  document.querySelectorAll('#places .screen').forEach((el) => {
+    const found = overlaps(el)
+    showVerdict(el.nextElementSibling, found)
+    el.nextElementSibling.append(` en ${el.style.width.replace('px', ' px')}`)
+  })
+}
+const SAMPLES = [
+  [{ id: 's1', title: 'Pasajes', items: [['Comparar precios', 1], ['Pedir los días', 0]] }, { name: 'Viaje a Chile', color: 'plum' }, '', 'sky'],
+  [{ id: 's2', title: 'Hotel', pinned: true, items: [['Reservar', 0]] }, { name: 'Viaje a Chile con los chicos en enero', color: 'plum' }, '', 'sage'],
+  [{ id: 's3', title: 'Valija', items: [['Campera', 1], ['Cargador', 1]] }, { name: 'Viaje a Chile', color: 'plum' }, '', 'sage'],
+  [{ id: 's4', title: 'Viaje a Chile', items: [] }, { count: 3, color: 'plum' }, '', 'sand'],
+  [{ id: 's5', title: 'Seguro', items: [['Pedir cotización', 0]] }, { name: 'Viaje a Chile', color: 'plum' }, 'picked', 'sky'],
+]
+function renderLooks() {
+  const sample = ([card, group, classes, color]) => cardHtml(card, { group, classes, color })
+  $('#looks').innerHTML = Object.entries(LOOKS).map(([key, { name, note }]) => `<section class="option look-${key} ${tint()}" style="margin-bottom:40px"><header><b>${name}</b>${pickButton('look', key)}</header>
+    <p style="max-width:none">${note}</p>
+    <div class="grid" style="padding:30px 14px 10px;gap:34px 16px">${SAMPLES.map(sample).join('')}</div>
+    <div class="grid far" style="zoom:.4;padding:60px 34px 10px;gap:60px 40px">${SAMPLES.map(sample).join('')}</div></section>`).join('')
+}
+const chile = { name: 'Viaje a Chile', color: 'plum' }, navidad = { name: 'Navidad', color: 'teal' }
+const MIXED = [
+  [{ id: 'm1', title: 'Pasajes', items: [['Pedir los días', 0]] }, chile, '', 'sky'],
+  [{ id: 'm2', title: 'Brindis del equipo', items: [['Elegir el lugar', 0]] }, navidad, '', 'sky'],
+  [{ id: 'm3', title: 'Valija', items: [['Campera', 0]] }, chile, '', 'sage'],
+  [{ id: 'm4', title: 'Menú del 24', items: [['Pan dulce', 0]] }, navidad, '', 'sage'],
+  [{ id: 'm5', title: 'Viaje a Chile', items: [] }, { count: 3, color: 'plum' }, '', 'sand'],
+  [{ id: 'm6', title: 'Navidad', items: [] }, { count: 4, color: 'teal' }, '', 'sand'],
+]
+function renderGroups() {
+  const sample = ([card, group, classes, color]) => cardHtml(card, { group, classes, color })
+  $('#groups').innerHTML = Object.entries(GROUPS).map(([key, { name, note }]) => `<section class="option look-${settings.look} ${tint(key)}" style="margin-bottom:40px"><header><b>${name}</b>${pickButton('groups', key)}</header>
+    <p style="max-width:none">${note}</p>
+    <div class="grid" style="padding:30px 14px 10px;gap:34px 22px">${MIXED.map(sample).join('')}</div>
+    <div class="grid far" style="zoom:.4;padding:60px 34px 10px;gap:60px 50px">${MIXED.map(sample).join('')}</div></section>`).join('')
+}
+function renderWords() {
+  $('#words').innerHTML = `<tr><th>Palabra</th><th>Al unir</th><th>Con varias para elegir</th><th>En el editor</th><th>En inglés</th><th></th></tr>` +
+    Object.entries(WORDS).map(([key, w]) => `<tr><td><b>${w.name}</b></td><td>${w.question}</td><td>${w.which}</td><td>${w.row} <b>Viaje a Chile</b></td><td>${w.en}</td><td>${pickButton('word', key)}</td></tr>`).join('')
+}
+function renderSegments() {
+  for (const [key, options] of Object.entries(SEGMENTS)) $(`[data-setting="${key}"]`).innerHTML = Object.entries(options).map(([value, label]) => `<button type="button" data-pick="${key}:${value}" aria-pressed="${settings[key] === value}">${label}</button>`).join('')
+}
+function renderPage() {
+  document.documentElement.dataset.theme = settings.theme
+  renderSegments(); renderPlaces(); renderLooks(); renderGroups(); renderWords(); render()
+}
+document.addEventListener('click', (event) => {
+  const picked = event.target.closest('[data-pick]')
+  if (!picked) return
+  const [key, value] = picked.dataset.pick.split(':')
+  settings[key] = value
+  renderPage()
+  if (key === 'width') flyArea('trabajo')
+  if (key === 'zoom') value === 'far' ? flyAll() : flyArea('trabajo')
+})
+function restart() {
+  groupColors = { chile: 'plum', navidad: 'teal' }
+  cards = firstCards(); chosen = null; groupId = null; sheet = null; toast = null
+  view = { x: 0, y: 0, s: 1 }
+  renderPage()
+  flyArea('trabajo')
+}
+$('#restart').addEventListener('click', restart)
+addEventListener('resize', fitStage)
+document.fonts.ready.then(() => { renderPlaces(); judge() })
+restart()
+</script>
+</body>
+</html>

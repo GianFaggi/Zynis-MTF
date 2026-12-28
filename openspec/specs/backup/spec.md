@@ -78,6 +78,25 @@ Import SHALL accept a file only when it is an MTF Backup whose schema version MT
 - **WHEN** a Card in the file has handwriting with a missing or wrongly typed part, or a stroke style whose color or width is not valid
 - **THEN** MTF refuses the file as damaged and the current data stays exactly as it was
 
+### Requirement: Joined Cards in a Backup
+A Backup SHALL carry which Card each Card is joined to and each group's clip color, from the known set. When the Card one is joined to is not in the file, the Backup SHALL still be valid and that Card SHALL be loose.
+
+#### Scenario: Backup with joined Cards
+- **WHEN** the user exports a Desk with Cards joined to a Purpose and imports the file on another device
+- **THEN** the same Cards are joined to the same Purpose, on the Desk and in the Jar, with the same clip color
+
+#### Scenario: Backup from before joins
+- **WHEN** the user picks a Backup exported by a version of MTF without joins
+- **THEN** MTF offers to import it, and its Cards arrive with none joined
+
+#### Scenario: The Purpose is not in the file
+- **WHEN** a Card in the file is joined to a Card that was deleted before the export
+- **THEN** MTF offers to import it, and that Card arrives loose
+
+#### Scenario: Damaged join
+- **WHEN** a Card in the file has a join that is not a valid id, or a clip color outside the known set
+- **THEN** MTF refuses the file as damaged and the current data stays exactly as it was
+
 ### Requirement: Import checks the file before anything changes
 Import SHALL let the user pick a file and SHALL read it without changing any data. When the file is refused, MTF SHALL show a clear message for the reason, and the user's current data SHALL stay exactly as it was.
 

@@ -1,10 +1,16 @@
 import { useAppStore } from '../store/appStore'
 import { useDeskStore } from './deskStore'
 import { measureCardHeights, viewport } from './dom'
-import { deskBounds, fitRect, welcomeView, type View } from './geometry'
+import { deskBounds, fitRect, toWorld, welcomeView, type Point, type View } from './geometry'
 
 // View moves shared by more than one control: the Dock's See all, and the Desk after an Import.
 // And the Welcome Card's view, used by the first view and by "Ver introducción".
+
+/** The Desk point in the middle of the screen: where a Card written from a button goes. */
+export function viewCenter(): Point {
+  const { w, h } = viewport()
+  return toWorld(useDeskStore.getState().view, { x: w / 2, y: h / 2 })
+}
 
 /** Flies the view to fit every Area and every Card ("Ver todo"). */
 export function showWholeDesk(): void {

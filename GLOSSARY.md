@@ -70,10 +70,22 @@ _Avoid_: Tutorial, onboarding, hint, sample card
 A Card the user marked to stay on top of others in its Area when tidying up.
 _Avoid_: Favorite, starred
 
+**Purpose** (the interface uses no noun for it: ES "¿Para qué van juntas?", EN "What do they go together for?"):
+A Card that other Cards are joined to, because they all serve it ("Viaje a Chile"). It is an ordinary Card in everything else: it can have text and Items, be finished, and go in the Jar, which takes its whole Group. It looks like a small stack of sheets outlined in its Group's color, and its clip shows how many Cards go with it. It stops being one when its last Card leaves, and deleting it leaves the others loose. A Purpose is never joined to another ([ADR 0015](docs/adr/0015-joins-as-optional-links.md)).
+_Avoid_: Goal, objective, project, parent, header, fin (in UI copy)
+
+**Joined Card** (ES: **nota unida**; the action: **Unir** / **Join**):
+A Card linked to one Purpose, whatever Area each sits in. It shows a clip with the Purpose's name. Joining moves nothing and changes no Win; "Quitar" (EN "Remove") in its editor ends it. A Card has at most one Purpose.
+_Avoid_: Child, linked note, subcard, attached
+
+**Group** (ES: **las notas que van juntas**):
+A Purpose and the Cards joined to it. Tapping a clip highlights it. All its clips share one color, which says nothing about Areas. It is not a place: Areas group by where a Card sits, a Group by what it is for.
+_Avoid_: Area, folder, stack, collection
+
 ## Wins
 
 **Jar**:
-The place on the Desk where the user puts Cards they are done with: in the middle of the Areas when that space is free of them (as in Estrella), otherwise centered below them. The user does not move it; it follows the Areas. Cards go in by dropping them on it or with "Llevar al frasco" in the editor. It fills up with one piece of paper per Card, in the Card's Area color. A Card with unchecked Items is refused and slides back. Cards in the Jar leave the Desk but are kept. It always holds every Card in the Jar, from every Area, even when each Area also shows its Area Jar.
+The place on the Desk where the user puts Cards they are done with: in the middle of the Areas when that space is free of them (as in Estrella), otherwise centered below them. The user does not move it; it follows the Areas. Cards go in by dropping them on it or with "Llevar al frasco" in the editor. It fills up with one piece of paper per Card, in the Card's Area color. A Card with unchecked Items is refused and slides back. A Purpose goes in with every Card joined to it, or not at all when any of them has unchecked Items; a Joined Card can go in alone. Cards in the Jar leave the Desk but are kept. It always holds every Card in the Jar, from every Area, even when each Area also shows its Area Jar.
 _Avoid_: Archive, trash, done list
 
 **Area Jar** (ES: **frasco del área**):
@@ -97,7 +109,7 @@ The view that shows the user's Wins: things done in the last 7 days, a bar per d
 _Avoid_: Stats, dashboard, streak, progress report
 
 **Devolver** (EN: **Take out**):
-Taking a Card out of the Jar from Mis logros. The Card goes back on the Desk inside its Area, on top of the others.
+Taking a Card out of the Jar from Mis logros. The Card goes back on the Desk inside its Area, on top of the others. A Purpose comes back with its whole Group, each Card to its own Area; while a Purpose is in the Jar, only it has Devolver.
 _Avoid_: Restore, undo, unarchive
 
 ## Data

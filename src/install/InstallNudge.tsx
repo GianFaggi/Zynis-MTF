@@ -17,9 +17,11 @@ const notesIn = (data: MtfData) => data.events.filter((event) => event.type === 
 type InstallNudgeProps = {
   /** "Cómo": opens Settings, where the install section is. */
   onHow: () => void
+  /** Something else has its place above the Dock: the nudge waits. */
+  waiting?: boolean
 }
 
-export function InstallNudge({ onHow }: InstallNudgeProps) {
+export function InstallNudge({ onHow, waiting = false }: InstallNudgeProps) {
   const t = useT()
   const [shown, setShown] = useState(false)
   const installed = useInstallStore((state) => state.installed)
@@ -38,7 +40,7 @@ export function InstallNudge({ onHow }: InstallNudgeProps) {
     if (installed) saveInstallNudgeSeen()
   }, [installed])
 
-  if (!shown || installed) return null
+  if (!shown || installed || waiting) return null
 
   const answer = (then?: () => void) => () => {
     saveInstallNudgeSeen()

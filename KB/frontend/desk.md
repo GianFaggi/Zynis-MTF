@@ -18,24 +18,31 @@ Pure modules (no React, no DOM; each has a co-located `*.test.ts`):
 | `arrange.ts` | Arranging the Areas (#18): `rowArrangement`, `gridArrangement`, `starArrangement`, `savedArrangement(areas, rects)`, `canRestore(areas, saved)`, `isRecoverable(areas, saved)`; type `Arrangement` ([Arranging the Areas](#arranging-the-areas-18)) |
 | `tidy.ts` | `tidyLayout(areas, cards, heights, random)`, `columnCount(width)` |
 | `search.ts` | `normalize(text)`, `matchesQuery(card, query)` |
-| `cardText.ts` | `usableItems(card)`, `isEmptyCard(card)`, `isFinished(card)`, `pendingItems(card)`, `displayTitle(card)` |
-| `intent.ts` | `nextIntent({ intent, pointerType, distance, held })`, `releaseOutcome({ intent, distance, onLabel, onJar })`, `HOLD_MS`. Intents: `pending`, `pan`, `drag`, `resize` |
+| `cardText.ts` | `usableItems(card)`, `isEmptyCard(card)`, `isFinished(card)`, `pendingItems(card)`, `displayTitle(card)`, `cardName(card, t)` (what the interface calls a Card, also with no text) |
+| `joins.ts` | Which Cards go together (#56): `resolveJoins(cards)`, `chosenOnDesk`, `joinPlan(cards, chosenIds)`, `withJoined`, `withUnjoined`, `nextClipColor`, `clipColorOf` ([Joined Cards](#joined-cards-56)) |
+| `intent.ts` | `nextIntent({ intent, pointerType, distance, held, joining? })`, `releaseOutcome({ intent, distance, onLabel, onJar })`, `HOLD_MS`. Intents: `pending`, `pan`, `drag`, `resize` |
 
 State and components:
 
 | File | What |
 |---|---|
-| `deskStore.ts` | Unsaved Desk UI state ([architecture.md](architecture.md)): view, `flying`, `tidying`, `editingId`, `newCardId`, `areaEditor`, `searchOpen`, `query`, `toast`, `winsOpen`, `winsAreaId`, `winsBump`, `focusCardId`; actions `setView`, `flyTo`, `animateTidy`, `openEditor`, `closeEditor`, `openAreaEditor`, `closeAreaEditor`, `setFocusCard`, `toggleSearch`, `setQuery`, `showToast`, `openWins(areaId?)`, `setWinsArea`, `closeWins`, `bumpWins`, `resetAfterImport` |
-| `view.ts` | View moves shared by more than one control: `showWholeDesk()` (See all, after an Import) and `welcomeCardView(id, heights?)` (the first view, "Ver introducción") |
+| `deskStore.ts` | Unsaved Desk UI state ([architecture.md](architecture.md)): view, `flying`, `tidying`, `editingId`, `newCardId`, `areaEditor`, `searchOpen`, `query`, `toast`, `winsOpen`, `winsAreaId`, `winsBump`, `focusCardId`, `chosen`, `groupId` (#56); actions `setView`, `flyTo`, `animateTidy`, `openEditor`, `closeEditor`, `openAreaEditor`, `closeAreaEditor`, `setFocusCard`, `toggleSearch`, `setQuery`, `showToast`, `openWins(areaId?)`, `setWinsArea`, `closeWins`, `bumpWins`, `startJoining`, `toggleChosen`, `stopJoining`, `showGroup`, `clearGroup`, `resetAfterImport` |
+| `view.ts` | `viewCenter()` (where a Card written from a button goes) and the view moves shared by more than one control: `showWholeDesk()` (See all, after an Import) and `welcomeCardView(id, heights?)` (the first view, "Ver introducción") |
 | `dom.ts` | `measureCardHeights()`, `viewport()` and `prefersReducedMotion()` — the only place that reads sizes and media settings from the DOM — and `jarElement(areaId?)` / `highlightJar(target)`, the only `data-jar` lookups ([Area Jars](#area-jars-19)) |
 | `Desk.tsx` | The surface: world `div`, grain, gestures, Card drag, the Jar drop, Area move and resize, double-click to create |
 | `AreaRegion.tsx` | One Area, in one wrapper at its rect's top-left: the soft tinted region, its label with the Card count, the edit button, the resize handle and, while "Frasco por área" is on, its Area Jar ([Area Jars](#area-jars-19)) |
 | `AreaEditor.tsx` | The Area editor sheet: name, 12 color swatches, Borrar área with the destination of its Cards |
 | `AreasSection.tsx` | The Areas group of Settings: one row per Area (opens its editor), Nueva área, Acomodar áreas with its in-place confirmation, and the "Frasco por área" No / Sí option (#19) |
 | `DeskCard.tsx` | One Card on the Desk (memoized); a finished Card wears `card-won`, the filled "Llevala al frasco" chip and a ✓ seal, and plays a one-time pop + stamp when `data-celebrate` is set ([design-system.md](design-system.md)). Shows its handwriting under the text with `InkView` ([Handwriting](#handwriting-47)) |
+| `groups.ts` | What the Desk shows of the joins (#56): `useClips()`, `useActiveGroup()`, `useBarShown()` |
+| `CardClip.tsx` | A Card's clip, near (`CardClip`, a button) and far (`FarCardClip`, a mark) |
+| `JoinButton.tsx`, `JoiningBar.tsx`, `JoinSheet.tsx` | Joining: the Dock's clip button, the bar with the count, Cancelar and Unir, and the question it may ask |
+| `GroupBar.tsx`, `JoinRow.tsx` | The highlighted group by name; the editor's row with Quitar, or how many go with the Card |
+| `jarFlight.ts` | `shrinkIntoJars(flights)`: each Card of an accepted drop shrinks into its Jar; returns what undoes it |
+| `useDeskEscape.ts` | `Esc` on the Desk, one thing per press ([Joined Cards](#joined-cards-56)) |
 | `ItemCheck.tsx` | An Item's box, shared by `DeskCard` and `CardEditor`; `onToggle` gets the box element so sparks start from it |
 | `CardEditor.tsx` | The editor sheet, with "Llevar al frasco", and the handwriting box (`InkBox`) with "A mano" while the setting is on ([Handwriting](#handwriting-47)) |
-| `Dock.tsx` | Area buttons, Frasco, See all, Tidy up |
+| `Dock.tsx` | The clip button, Area buttons, Frasco, See all, Tidy up |
 | `SearchBox.tsx` | The search field |
 
 Functions that random numbers feed (`spotIn`, `tidyLayout`, `randomTilt`) take a `random: () => number`, so tests pass a fixed sequence.
@@ -64,12 +71,14 @@ Functions that random numbers feed (`spotIn`, `tidyLayout`, `randomTilt`) take a
 | Resize an Area | drag the handle in its bottom-right corner (no hold) | drag the handle |
 | Edit an Area (name, color, delete) | the pencil next to its label, or its row in Settings → Áreas | the same |
 | Put a Card in the Jar | press and hold, drag it onto the Jar or an Area Jar | drag it onto the Jar or an Area Jar |
+| Choose a Card, while joining (#56) | tap it, anywhere | click it; `Enter` or `Space` on the focused Card |
 | Open Mis logros | tap the Jar (< 6 px), or an Area Jar for that Area | click the Jar or an Area Jar; `Enter` on the focused Jar |
 
 - One `useGesture` controller on the Desk handles drag, pinch and wheel. `beginPress` sorts each press by what it started on, in this order: an Area's resize handle (`resize`), an Area label (`pending`), a Jar, the Desk's or an Area's (`pan`, a tap opens Mis logros; `jarAreaId` records which), a control inside `button, input, textarea, select, a` (ignored, so an Item's box or the Area edit button never starts a drag), a Card (`pending`), empty paper (`pan`). `nextIntent()` decides each move of a `pending` press, the same for a Card and an Area label:
   - mouse/pen + `pending` + > 4 px → `drag`
   - touch + `pending` + > 9 px before the hold → `pan` (a quick swipe over a Card pans)
   - touch + `pending` + the 320 ms timer fired → `drag`, plus `navigator.vibrate(12)` where supported
+- **While joining Cards (#56)** a `pending` press never becomes `drag`: past the same 4 or 9 px it becomes `pan`, and no hold timer starts. The resize handle and the double-click do nothing, and `open` on release becomes `toggleChosen` ([Joined Cards](#joined-cards-56)).
 - The hold is a timer started on the press, **not** use-gesture's `delay`: `delay` starts the drag as soon as the pointer moves, and MTF needs movement before the hold to mean pan.
 - While lifted: no tilt, scale 1.04, `shadow-lift`, drawn above everything. The Card is moved by writing its `transform` straight to the DOM; the store is written once, on drop (`dropCard`), which sets the position, the Area, a new tilt and `z = max(z) + 1` so the last moved Card stays on top after a reload.
 - A drag interrupted by the system (`pointercancel`) or by a second finger (a pinch starts) is cancelled: the Card goes back to where it started and keeps its Area. The same goes for an Area move or resize.
@@ -119,6 +128,25 @@ Why Areas became movable and resizable, and why their Cards travel with them →
 - The Desk writes `data-far` on the world `div`; Cards switch look with `group-data-[far]:` utilities, so the flip re-renders no React.
 - The Area edit button, the resize handle and the Area Jars (#19) hide in the far look (`group-data-far:hidden`). The Desk Jar always shows.
 
+## Joined Cards (#56)
+
+Cards that serve one purpose can be joined, whatever Area each sits in. The **Purpose** is an ordinary Card; the others link to it ([ADR 0015](../../docs/adr/0015-joins-as-optional-links.md), terms in [GLOSSARY.md](../../GLOSSARY.md)). Joining moves nothing: each Card keeps its Area, place and Wins.
+
+```
+clip in the Dock → tap Cards → Unir → name it (only if asked) → the group is highlighted
+```
+
+- **One reader.** `resolveJoins(cards)` answers every question about links: the clips, the editor, the Jar, Mis logros and sync tests all use it. It ignores links to a missing Card and follows chains and cycles to one Purpose. Nothing reads `purposeId` directly.
+- **Joining** is view state: `deskStore.chosen`, the chosen ids in order, or `null`. Ids that left the Desk (a sync) are dropped on read by `chosenOnDesk`. Pan, zoom, search and the Dock's fly buttons keep working; what writes on the Desk is away: `+`, Tidy up, the Area edit buttons and resize handles.
+- **A Card while joining** is a `role="checkbox"` with `aria-checked`, and its content is `inert`. So a press on an Item's box or on the clip lands on the Card and chooses it, with the pointer and the keyboard alike, and no control needs a rule of its own. Search never dims a chosen Card.
+- **Unir** needs two Cards. `joinPlan` decides from the Purposes on the Desk among the chosen Cards and their groups: none → ask for a name or one of the Cards; one → join with no question; several → ask which to keep; everyone already together → only a toast. A Purpose that is not kept brings its Cards along. A named Purpose is written at `viewCenter()`, like the `+` button, and counts as a note written.
+- **The clip** (`CardClip`): on a joined Card the Purpose's name, on the Purpose how many Cards go with it, those in the Jar included. A button in the near look; in the far look only a mark, too small to tap. Its circle has the group's color ([design-system.md](design-system.md#area-paint)). `useClips` passes `DeskCard` primitives, so renaming a Purpose re-renders only its group.
+- **The highlight** (`deskStore.groupId`): `data-group="in | dim"`, the look of a search hit and miss. Search and the highlight never coexist: each ends the other. `GroupBar` names the Purpose and its Cards on the Desk, because on a phone they are usually off screen; a name flies with `cardView`. It ends with its close button, `Esc`, the clip of one of its Cards, search or joining, and by itself when the Purpose or its last Card is gone.
+- **`Esc`** has one order in one place, `useDeskEscape`: an open sheet owns it; then search, joining, the highlight.
+- **Leaving**: "Quitar" in the editor (`JoinRow`). Deleting a Purpose, or closing it empty, writes nothing to the others: they read as loose.
+- **The bars and the toast.** The joining bar and `GroupBar` share the `FloatingBar` place above the Dock (84 px). While one shows (`useBarShown`), the toast goes up and the install nudge waits.
+- **The Jar** takes a whole group ([below](#a-group-in-the-jar-56)).
+
 ## Handwriting (#47)
 
 A Card can hold Handwriting: ink written with a pen, a mouse or a finger in a box inside the editor, kept as drawn and never turned into text ([ADR 0013](../../docs/adr/0013-handwriting-as-optional-ink.md), `src/ink/`).
@@ -138,7 +166,7 @@ A Card can hold Handwriting: ink written with a pen, a mouse or a finger in a bo
 - `fitRect(rect, viewport)` keeps 70 px free on top (wordmark, tools) and 90 px at the bottom (Dock), with 60 / 40 px margins, capped at 100%.
 - **See all** fits `deskBounds`: every Area, every Card on the Desk and the Jar with its caption. The 8% zoom floor wins: on a phone, a Desk wider than ~5,000 px (a Card dropped very far out) cannot fit entirely, and See all shows its middle at 8%.
 - **Tidy up** (`tidyLayout`), per Area: its Cards on the Desk sorted pinned first, then `createdAt` newest first; `cols = max(1, floor((w + 52) / (236 + 52)))` columns, centered in the Area, starting 140 px below its top; each Card goes into the shortest column with x jitter ±14 px, y jitter −8…+10 px and a new tilt (±2.2°); 40 px between Cards in a column. Positions only: no Card changes Area. Animated for 560 ms unless reduced motion.
-- **Search**: matches (`matchesQuery`: title, text and Items, ignoring case and accents) get a 3 px **ink** ring and the rest drop to 18% opacity. `Enter` flies to the first match in Desk order (highest `z` first) with `cardView`. `Esc` or the search button closes and clears it. An empty query dims nothing.
+- **Search**: matches (`matchesQuery`: title, text and Items, ignoring case and accents) get a 3 px **ink** ring and the rest drop to 18% opacity. `Enter` flies to the first match in Desk order (highest `z` first) with `cardView`. `Esc` ([`useDeskEscape`](#joined-cards-56)) or the search button closes and clears it. An empty query dims nothing.
 - **Initial view**, after `document.fonts.ready` (`firstView()` in `Desk.tsx`): when `deskStore.focusCardId` names a Card on the Desk (the Welcome Card placed at this launch, [below](#the-welcome-card-20)), `welcomeView` for it, and `focusCardId` is cleared, so a reload gets the usual view. Otherwise `initialView`: the whole Desk if it fits at `s ≥ 0.34`, otherwise the first Area with `areaView`.
 - **`welcomeView(area, card, height, viewport)`**: narrower than 640 px it is `areaView(area)`, whose top-left corner is where the Welcome Card sits; wider it is `cardView(card, height)`. Fitting a whole 980 × 1000 Area on Playwright's 1280 × 720 window gives ≈ 0.56, right at the far threshold, where one small resize would hide the Card's Items; framing the Card gives close to 100% there.
 - `Esc` closes the open sheet first.
@@ -152,8 +180,8 @@ Built in change 3. Code in `src/wins/` ([files below](#files-srcwins)); the Win 
 - **Fill** (`jarPieces(colors)`): one 21 × 13 paper piece per jarred Card, in its Area color, oldest at the bottom: 7 per row, every other row shifted 11 px, with the mockup's deterministic jitter from the index (±5 px x, ±4 px y, ±38°), clipped to the glass. `JAR_CAPACITY` = 77 (11 rows); beyond it the Jar looks full and the label still counts every Card. A piece whose Card is new since the previous render gets `animate-drop` (tracked in state with React's "previous render" pattern; nothing drops on the first render).
 - **Press rule**: `beginPress` recognizes `[data-jar]` (any Jar) like an Area label, **before** the control rule, so a press on the Jar can still pan. `releaseOutcome` returns `'jar'` for a pan that moved < 6 px from the Jar, which opens Mis logros. The button's own `onClick` only handles the keyboard (`event.detail === 0`), so `Enter`/`Space` open Mis logros too.
 - **While dragging**: the point is the Card's center (the same point `areaForPoint` uses). `jarTarget` decides which Jar it is over ([Area Jars](#area-jars-19)); for the Desk Jar, `isOverJar` grows it by 50 px left and right, 60 px on top and 30 px at the bottom. Over it, the Jar gets `data-over` (`highlightJar`) (glass stroke in `accent`, 4 px, SVG scaled 1.05) and the Card drops its `--b-preview`, so it shows no other Area's color.
-- **Drop over a Jar** (`dropOnJar` in `Desk.tsx`), decided by `jarVerdict(card)` before anything moves, whichever Jar it is:
-  - **Refused** (unchecked Items), `slideBack`: `data-returning` on the Card (0.35 s `translate` transition), `style.translate` cleared so it slides back to its stored place, `settle` after 380 ms, toast "Todavía no" + "Te falta(n) N elemento(s)". Nothing is written.
+- **Drop over a Jar** (`dropOnJar` in `Desk.tsx`), decided by `groupVerdict(cards, id)` before anything moves, whichever Jar it is:
+  - **Refused** (unchecked Items), `slideBack`: `data-returning` on the Card (0.35 s `translate` transition), `style.translate` cleared so it slides back to its stored place, `settle` after 380 ms, toast "Todavía no" + "Te falta(n) N elemento(s)", and where they are for a group. Nothing is written.
   - **Accepted** (finished, or no Items) by the Desk Jar or its own Area's, `intoJar`: `data-into-jar` (pointer events off, 0.45 s to that Jar's center with `rotate(24deg) scale(.12)` and `opacity: 0`). After 460 ms: `jarCard(id)`, `settle`, then `useWinFeedback().jarred(areaId?)` (sparks over the Jar that took it, counter bump, toast "¡Al frasco!" with the week's count). React unmounts the Card once `jarredAt` is set.
   - Under reduced motion both waits are 0: the outcome comes at once and only the toast shows.
   - Elsewhere: `dropCard`, as before. A drag cancelled by `pointercancel` or a pinch goes through `settle` and never reaches the Jar.
@@ -177,15 +205,25 @@ Built in change 3. Code in `src/wins/` ([files below](#files-srcwins)); the Win 
 - **Tapping an Area Jar** (or `Enter` on it) opens Mis logros already filtered to that Area (`openWins(areaId)`); the Desk Jar and the wins counter open it on "Todas". Mis logros shows its Area filter only while the option is on ([architecture.md](architecture.md#wins-as-events)).
 - A long name in a narrow (520 px) Area can run under its Area Jar, which is drawn after the label and stays on top; the pencil is still reachable from Settings → Áreas.
 
+### A group in the Jar (#56)
+
+- **All or none.** For a Purpose, `groupVerdict` covers it and every Card joined to it on the Desk; for any other Card it equals `jarVerdict`. The drop, the editor's button and `jarCard` ask the same function.
+- **Refused**: only the Purpose slides back, since nothing else moved. The toast says where the Items are: nothing extra when they are all in the Purpose, "en Hotel" for one other Card (its name cut at 30 characters), "en 2 notas" for more.
+- **Accepted**: `shrinkIntoJars` shrinks every Card at once, then one write, one burst of sparks, one toast and one bump. On the Desk Jar all go there. On an Area Jar, each goes to the small Jar of its own Area, where its piece appears.
+- **Another Area's Jar**: the question is unchanged, and Sí moves only the Purpose. The user answered about the Card in their hand.
+- **A Joined Card** goes in and comes out alone while its Purpose is on the Desk, and stays joined.
+- **Mis logros** (`jarEntries`): a Card whose Purpose is also in the Jar goes under it, and only the Purpose has Devolver, which brings everyone back ("Volvieron al escritorio"). A Card that went in alone says "Va con …". Under the Area filter a group shows whole if any of its Cards matches, because Devolver returns all of it; the numbers still count each Card in its own Area.
+
 ### Files (`src/wins/`)
 
 | File | What |
 |---|---|
-| `rules.ts` (pure) | `jarVerdict`, `hasCardWin`, `itemToggled`, `syncCardWin`, `itemsRemoved`, `cardDeleted`, `cardJarred`, `noteWritten` ([architecture.md](architecture.md#wins-as-events)) |
+| `rules.ts` (pure) | `jarVerdict`, `groupVerdict` (#56), `hasCardWin`, `itemToggled`, `syncCardWin`, `itemsRemoved`, `cardDeleted`, `cardJarred`, `noteWritten` ([architecture.md](architecture.md#wins-as-events)) |
 | `stats.ts` (pure) | `winStats(events, now)`, `eventsOfArea(events, cards, areaId)`, `totalDone`, `dayStart`, `daysAgo` |
 | `jarLayout.ts` (pure) | `jarRect`, `centeredJar`, `captionRect`, `jarBounds`, `isOverJar`, `areaJarRect`, `isOverAreaJar`, `jarTarget`, `jarPieces`, `JAR_CAPACITY`. Not `jar.ts`: next to `Jar.tsx`, `./Jar` would resolve to it on case-insensitive file systems |
+| `jarEntries.ts` (pure) | `jarEntries(cards, areaId)`: the Jar list of Mis logros, each Purpose with its Cards (#56) |
 | `useWinStats.ts` | `useWinStats(areaId?)`: `winStats` over the stored events (one Area's with `eventsOfArea`), for a "now" taken once and refreshed at each local midnight |
-| `feedback.ts` | `useWinFeedback()`: `itemToggled(outcome, element)`, `jarred(areaId?)`, `refused(pending)` → toast, sparks (from the Jar that took the Card), bump |
+| `feedback.ts` | `useWinFeedback()`: `itemToggled(outcome, element)`, `jarred(areaId?)`, `refused(pending, elsewhere?)` → toast, sparks (from the Jar that took the Card), bump |
 | `sparks.ts` | `burst(rect)`: 16 sparks; the only DOM side effect, skipped under reduced motion |
 | `Jar.tsx`, `JarIcon.ts` | The Jar on the Desk; the jar icon made with lucide's `createLucideIcon` |
 | `JarGlass.tsx` | The Jar's SVG (lid, glass, pieces, label), shared by `Jar` and `AreaJar`; `compact` for an Area Jar |
@@ -204,6 +242,6 @@ The introduction is a Card, not a tour: its checklist makes the user drag it, ch
 
 ## Accessibility
 
-- Cards are focusable `article`s; `Enter` opens the editor. The editor's **Place** selector moves a Card to another Area without dragging; this is the non-gesture path and must always exist. Its **Llevar al frasco** button is the non-gesture way to the Jar; the Jar itself is a button (`Enter` opens Mis logros). Keyboard users navigate with the Dock, See all and search.
+- Cards are focusable `article`s; `Enter` opens the editor. The editor's **Place** selector moves a Card to another Area without dragging; this is the non-gesture path and must always exist. Its **Llevar al frasco** button is the non-gesture way to the Jar; the Jar itself is a button (`Enter` opens Mis logros). Keyboard users navigate with the Dock, See all and search. Joining (#56) works the same way: `Enter` or `Space` on a Card chooses it, the clip is a button, and Quitar is in the editor.
 - The **Area editor** is the non-gesture path for Areas: it is reached from the label's edit button or from Settings → Áreas, and creates, renames, recolors and deletes without a drag. Moving and resizing an Area have **no keyboard path** on purpose: they only change the layout, and every Card stays reachable through the Place selector, the Dock and search. The resize handle is `aria-hidden`.
 - `prefers-reduced-motion` turns off fly-to, Tidy up and arranging the Areas, an Area sliding back after a refused move or resize, and every Win animation: sparks, a finished Card's pop and seal stamp, a Card shrinking into the Jar or sliding back from it, a piece dropping in, the counter bump. CSS drops them (`animation: none`, `transition: none`); the JS-timed parts (`burst`, `data-celebrate`, the Jar drop waits) check `prefersReducedMotion()`. The result of each action is the same.

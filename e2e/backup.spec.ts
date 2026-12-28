@@ -70,6 +70,23 @@ test('export, change the Desk, import: the data is exactly what was exported, al
   expect(await storedData(page)).toEqual(seeded)
 })
 
+test('joined Cards and their clip come back with an import (#56)', async ({ page }) => {
+  const [compras, viaje, banco] = seeded.cards
+  const joined: MtfData = {
+    ...seeded,
+    cards: [{ ...compras, purposeId: 'viaje' }, { ...viaje, clipColor: 'plum' }, { ...banco, purposeId: 'viaje' }],
+  }
+  await seedDesk(page, joined)
+  const { path } = await exportBackup(page)
+  await seedDesk(page, seeded)
+  await expect(page.locator('[data-clip]')).toHaveCount(0)
+
+  await importBackup(page, path)
+  expect(await storedData(page)).toEqual(joined)
+  await expect(deskCard(page, 'compras').locator('[data-clip="plum"]')).toHaveText('Viaje')
+  await expect(deskCard(page, 'viaje').locator('[data-clip="plum"]')).toHaveText('2 notas')
+})
+
 test('a file that is not a Backup is refused with a message and changes nothing', async ({ page }) => {
   await seedDesk(page, seeded)
   const before = await page.evaluate(() => localStorage.getItem('mtf_data'))

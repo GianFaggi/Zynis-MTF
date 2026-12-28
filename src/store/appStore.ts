@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { areaForPoint, cleanName, defaultAreas, freeSlot, nextColor, sameRect, spotIn } from '../desk/areas'
 import { hasInk, isEmptyCard, isFinished } from '../desk/cardText'
 import { CARD_WIDTH, FALLBACK_CARD_HEIGHT, randomTilt, type Point, type Rect } from '../desk/geometry'
+import { nextClipColor, resolveJoins, withJoined, withUnjoined } from '../desk/joins'
 import { tidyLayout } from '../desk/tidy'
 import { detectLanguage } from '../i18n/detect'
 import { newId } from '../lib/id'
@@ -25,7 +26,7 @@ import {
 } from '../lib/storage'
 import type { Area, AreaColor, AreaId, Card, Ink, InkStyle, Item, Language, MtfData, Pens, SavedArrangement, Theme, WinEvent } from '../types'
 import { welcomeCard, type WelcomeContent } from '../welcome/welcomeCard'
-import { cardDeleted, cardJarred, itemToggled, itemsRemoved, jarVerdict, noteWritten, syncCardWin, type JarVerdict } from '../wins/rules'
+import { cardDeleted, cardJarred, groupVerdict, itemToggled, itemsRemoved, noteWritten, syncCardWin, type JarVerdict } from '../wins/rules'
 
 // The single in-memory source of truth for saved data (KB/frontend/architecture.md).
 // Components read slices of it; only this store talks to the storage layer. View
@@ -75,10 +76,18 @@ export interface AppState {
   /**
    * Puts a Card in the Jar. Refuses, writing nothing, a Card with unchecked Items, an empty one, or one already in the Jar.
    * With another existing `areaId` (an Area Jar, #19) the Card also moves to that Area, in the same write.
+   * A Purpose takes every Card joined to it along, each in its own Area, or nothing goes in (#56).
    */
   jarCard: (id: string, options?: { areaId?: AreaId }) => JarVerdict
-  /** Takes a Card out of the Jar, back inside its Area and on top. */
+  /** Takes a Card out of the Jar, back inside its Area and on top; a Purpose, with its whole group. Ignores a Card whose Purpose is in the Jar too. */
   returnCard: (id: string) => void
+  /**
+   * Joins the chosen Cards to a Purpose in one write (#56): an existing Card by id, or a new one with
+   * `title` centered on `point`, which counts as a note written. Returns the Purpose's id.
+   */
+  joinCards: (ids: readonly string[], target: string | { title: string; point: Point }) => string | undefined
+  /** Takes a Card out of its group; both Cards stay where they are. */
+  unjoinCard: (id: string) => void
   /** Import: the whole document becomes `data`, already validated (at least one Area). The device settings (language, theme, saved arrangement, Area Jars, handwriting, pens, fetch on arrival) stay. */
   replaceData: (data: MtfData) => void
 
@@ -130,6 +139,29 @@ function topZ(cards: readonly Card[]): number {
   return Math.max(0, ...cards.map((card) => card.position.z)) + 1
 }
 
+/** An empty Card with its center near `point`, on top of the others; `undefined` with no Area to hold it. */
+function newCardAt(data: MtfData, point: Point, now: number): Card | undefined {
+  const area = areaForPoint(data.areas, point)
+  if (!area) return undefined
+  return {
+    id: newId(),
+    areaId: area.id,
+    title: '',
+    body: '',
+    items: [],
+    pinned: false,
+    position: {
+      x: Math.round(point.x - CARD_WIDTH / 2),
+      y: Math.round(point.y - 40),
+      tilt: randomTilt(Math.random),
+      z: topZ(data.cards),
+    },
+    jarredAt: null,
+    createdAt: now,
+    updatedAt: now,
+  }
+}
+
 function findCard(data: MtfData, id: string): Card | undefined {
   return data.cards.find((card) => card.id === id)
 }
@@ -152,6 +184,25 @@ function withoutInk(card: Card, now: number): Card {
   const next = { ...card, updatedAt: now }
   delete next.ink
   return next
+}
+
+/** `data` with one Card back on the Desk: in its own Area or, if that is gone (custom Areas, #7), the one nearest to where it was. */
+function withReturned(data: MtfData, id: string, z: number): MtfData {
+  return withCard(
+    data,
+    id,
+    (card, now) => {
+      const area = data.areas.find((candidate) => candidate.id === card.areaId) ?? areaForPoint(data.areas, card.position)
+      return {
+        ...card,
+        areaId: area?.id ?? card.areaId,
+        position: { ...card.position, ...(area && spotIn(area, Math.random)), z },
+        jarredAt: null,
+        updatedAt: now,
+      }
+    },
+    syncWins,
+  )
 }
 
 function withItem(data: MtfData, cardId: string, itemId: string, change: (item: Item) => Partial<Item>, wins?: WinsRule): MtfData {
@@ -244,27 +295,8 @@ export function createAppStore() {
         update((data) => (data.areas.length > 0 ? data : { ...data, areas: defaultAreas(Date.now()) })),
 
       createCard: (point) => {
-        const { data } = get()
-        const area = areaForPoint(data.areas, point)
-        if (!area) return undefined
-        const now = Date.now()
-        const card: Card = {
-          id: newId(),
-          areaId: area.id,
-          title: '',
-          body: '',
-          items: [],
-          pinned: false,
-          position: {
-            x: Math.round(point.x - CARD_WIDTH / 2),
-            y: Math.round(point.y - 40),
-            tilt: randomTilt(Math.random),
-            z: topZ(data.cards),
-          },
-          jarredAt: null,
-          createdAt: now,
-          updatedAt: now,
-        }
+        const card = newCardAt(get().data, point, Date.now())
+        if (!card) return undefined
         update((current) => ({ ...current, cards: [...current.cards, card] }))
         return card.id
       },
@@ -406,43 +438,58 @@ export function createAppStore() {
         }),
 
       jarCard: (id, { areaId } = {}) => {
-        const card = findCard(get().data, id)
+        const { data } = get()
+        const card = findCard(data, id)
         if (!card || card.jarredAt !== null || isEmptyCard(card)) return { ok: false, pending: 0 }
-        const verdict = jarVerdict(card)
-        if (!verdict.ok) return verdict
-        const target = get().data.areas.some((area) => area.id === areaId) ? areaId! : card.areaId
-        update((data) =>
-          withCard(
-            data,
-            id,
-            // The Area changes in the same replacement, so a new Card Win already carries it.
-            (current, now) => ({ ...current, areaId: target, jarredAt: now, updatedAt: now }),
-            (events, current, now) => cardJarred(events, current, now, newId),
-          ),
-        )
-        return verdict
+        const verdict = groupVerdict(data.cards, id)
+        if (!verdict.ok) return { ok: false, pending: verdict.pending }
+        const target = data.areas.some((area) => area.id === areaId) ? areaId! : card.areaId
+        // One moment and one replacement for the whole group. The Area changes in it, so a new Card Win already carries it.
+        const now = Date.now()
+        const jarred = verdict.group.map((one) => ({ ...one, areaId: one.id === id ? target : one.areaId, jarredAt: now, updatedAt: now }))
+        const byId = new Map(jarred.map((one) => [one.id, one]))
+        set({
+          data: {
+            ...data,
+            cards: data.cards.map((one) => byId.get(one.id) ?? one),
+            events: jarred.reduce((events, one) => cardJarred(events, one, now, newId), data.events),
+          },
+        })
+        return { ok: true }
       },
 
       returnCard: (id) =>
         update((data) => {
-          const card = findCard(data, id)
-          if (!card || card.jarredAt === null) return data
-          // Its own Area; if that is gone (custom Areas, #7), the Area nearest to where it was.
-          const area = data.areas.find((candidate) => candidate.id === card.areaId) ?? areaForPoint(data.areas, card.position)
+          const { purposeOf, joinedTo } = resolveJoins(data.cards)
+          const inJar = (cardId: string | undefined) => cardId !== undefined && (findCard(data, cardId)?.jarredAt ?? null) !== null
+          if (!inJar(id) || inJar(purposeOf.get(id))) return data
+          // The Card itself last, so a Purpose ends on top of its group.
+          const returning = [...(joinedTo.get(id) ?? []).map((card) => card.id).filter(inJar), id]
           const z = topZ(data.cards)
-          return withCard(
-            data,
-            id,
-            (current, now) => ({
-              ...current,
-              areaId: area?.id ?? current.areaId,
-              position: { ...current.position, ...(area && spotIn(area, Math.random)), z },
-              jarredAt: null,
-              updatedAt: now,
-            }),
-            syncWins,
-          )
+          return returning.reduce((next, cardId, index) => withReturned(next, cardId, z + index), data)
         }),
+
+      joinCards: (ids, target) => {
+        const { data } = get()
+        const now = Date.now()
+        const written = typeof target === 'string' ? undefined : newCardAt(data, target.point, now)
+        if (typeof target !== 'string' && written) written.title = target.title
+        const purpose = typeof target === 'string' ? findCard(data, target) : written
+        if (!purpose) return undefined
+        const clipColor = resolveJoins(data.cards).joinedTo.has(purpose.id) ? undefined : nextClipColor(data.cards, data.areas)
+        const joined = withJoined(written ? [...data.cards, written] : data.cards, ids, purpose.id, now)
+        set({
+          data: {
+            ...data,
+            cards: clipColor ? joined.map((card) => (card.id === purpose.id ? { ...card, clipColor, updatedAt: now } : card)) : joined,
+            events: written ? noteWritten(data.events, written, now, newId) : data.events,
+          },
+        })
+        return purpose.id
+      },
+
+      unjoinCard: (id) =>
+        update((data) => (resolveJoins(data.cards).purposeOf.has(id) ? { ...data, cards: withUnjoined(data.cards, id, Date.now()) } : data)),
 
       replaceData: (data) => set({ data }),
 

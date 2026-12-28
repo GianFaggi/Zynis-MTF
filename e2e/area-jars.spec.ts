@@ -189,6 +189,19 @@ test.describe('desktop', () => {
     await expect(areaJar(page, 'a2')).toHaveAttribute('aria-label', 'Frasco de Vida: 1 tarjeta. Abrir Mis logros')
   })
 
+  test("Sí on another Area's Jar moves only the Purpose there; its Cards go to the Jar of their own Area (#56)", async ({ page }) => {
+    const minute = card({ id: 'minute', areaId: 'a3', title: 'Minuta', purposeId: 'work', position: { x: 2300, y: 320 } })
+    await seedWithAreaJars(page, { cards: [work, minute] })
+    await zoomInAround(page, NEAR_VIDA_JAR)
+    await mouseDragOnto(page, 'work', areaJar(page, 'a2'))
+    await question(page).getByRole('button', { name: 'Sí' }).click()
+
+    await expect(page.locator('[data-card-id]')).toHaveCount(0)
+    await expect(areaJar(page, 'a2')).toHaveAttribute('aria-label', 'Frasco de Vida: 1 tarjeta. Abrir Mis logros')
+    await expect(areaJar(page, 'a3')).toHaveAttribute('aria-label', 'Frasco de Recordar: 1 tarjeta. Abrir Mis logros')
+    expect((await storedData(page)).cards.map((one) => one.areaId)).toEqual(['a2', 'a3'])
+  })
+
   test('Esc answers No', async ({ page }) => {
     await seedWithAreaJars(page, { cards: [work] })
     await zoomInAround(page, NEAR_VIDA_JAR)

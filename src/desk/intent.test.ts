@@ -28,6 +28,19 @@ describe('nextIntent', () => {
   })
 })
 
+describe('nextIntent while joining Cards (#56)', () => {
+  it.each([
+    ['mouse', 4],
+    ['pen', 4],
+    ['touch', 9],
+  ] as const)('%s never lifts: past %i px it pans, held or not', (pointerType, limit) => {
+    for (const held of [false, true]) {
+      expect(nextIntent({ intent: 'pending', pointerType, distance: limit, held, joining: true })).toBe('pending')
+      expect(nextIntent({ intent: 'pending', pointerType, distance: limit + 1, held, joining: true })).toBe('pan')
+    }
+  })
+})
+
 describe('releaseOutcome', () => {
   it('a short release on a Card opens it', () => {
     expect(releaseOutcome({ intent: 'pending', distance: 2, onLabel: false })).toBe('open')

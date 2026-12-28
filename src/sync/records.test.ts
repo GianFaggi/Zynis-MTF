@@ -19,6 +19,14 @@ describe('records', () => {
     expect(fromRecords(toRecords(desk), desk.schemaVersion)).toEqual(desk)
   })
 
+  it('carries a join and its clip color inside their Cards (#56)', () => {
+    const [first, second] = desk.cards
+    const joined = { ...desk, cards: [{ ...first, purposeId: 'c2' }, { ...second, clipColor: 'plum' as const }] }
+    const records = toRecords(joined)
+    expect(records).toHaveLength(toRecords(desk).length)
+    expect(fromRecords(records, joined.schemaVersion)).toEqual(joined)
+  })
+
   it('carries Items inside their Card, and Win events as kind win', () => {
     const records = toRecords(desk)
     expect(records.map((record) => record.kind)).toEqual(['area', 'area', 'area', 'card', 'card', 'win'])

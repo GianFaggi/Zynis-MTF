@@ -228,6 +228,57 @@ describe('CardEditor', () => {
     })
   })
 
+  describe('a group (#56)', () => {
+    const viaje = makeCard({ id: 'viaje', title: 'Viaje a Chile' })
+    const hotel = (done: boolean) =>
+      makeCard({ id: 'hotel', title: 'Hotel', purposeId: 'viaje', items: [makeItem({ id: 'r', text: 'Reservar', done })] })
+
+    it('a joined Card names its Purpose; Quitar takes it out and the row goes away', async () => {
+      resetStores({ cards: [viaje, hotel(false)] })
+      const dialog = openEditor('hotel')
+      expect(within(dialog).getByText('Viaje a Chile')).toBeInTheDocument()
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Quitar' }))
+
+      expect(stored('hotel')).not.toHaveProperty('purposeId')
+      expect(within(dialog).queryByRole('button', { name: 'Quitar' })).not.toBeInTheDocument()
+      expect(dialog).toBeInTheDocument()
+    })
+
+    it('a Purpose says how many go with it, in both languages', () => {
+      resetStores({ cards: [viaje, hotel(false), makeCard({ id: 'valija', title: 'Valija', purposeId: 'viaje', jarredAt: 5 })] })
+      openEditor('viaje')
+      expect(screen.getByText('2 notas van con esta')).toBeInTheDocument()
+      act(() => useAppStore.setState({ language: 'en' }))
+      expect(screen.getByText('2 notes go with this one')).toBeInTheDocument()
+    })
+
+    it('an ordinary Card shows no row', () => {
+      openEditor()
+      expect(screen.queryByText(/van? con/i)).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Quitar' })).not.toBeInTheDocument()
+    })
+
+    it('"Llevar al frasco" on a Purpose says which Card has Items left', async () => {
+      resetStores({ cards: [viaje, hotel(false)] })
+      openEditor('viaje')
+      await userEvent.click(screen.getByRole('button', { name: 'Llevar al frasco' }))
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      expect(useDeskStore.getState().toast).toMatchObject({ title: 'Todavía no', detail: 'Te falta 1 elemento en Hotel' })
+      expect([stored('viaje')!.jarredAt, stored('hotel')!.jarredAt]).toEqual([null, null])
+    })
+
+    it('"Llevar al frasco" on a Purpose takes the group, with one toast and one bump', async () => {
+      resetStores({ cards: [viaje, hotel(true)] })
+      openEditor('viaje')
+      const before = useDeskStore.getState().winsBump
+      await userEvent.click(screen.getByRole('button', { name: 'Llevar al frasco' }))
+      expect(stored('hotel')!.jarredAt).toBe(stored('viaje')!.jarredAt)
+      expect(stored('viaje')!.jarredAt).not.toBeNull()
+      expect(useDeskStore.getState().toast?.title).toBe('¡Al frasco!')
+      expect(useDeskStore.getState().winsBump).toBe(before + 1)
+    })
+  })
+
   describe('handwriting (#47)', () => {
     const box = () => screen.queryByRole('img', { name: 'Espacio para escribir a mano' })
     const offer = () => screen.queryByRole('button', { name: 'A mano' })

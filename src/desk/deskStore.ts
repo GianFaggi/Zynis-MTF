@@ -36,6 +36,10 @@ export interface DeskState {
   areaEditor: { id: string; isNew: boolean } | null
   /** The Card the first view shows instead of the usual one: the Welcome Card placed at this launch (#20). */
   focusCardId: string | null
+  /** The Cards chosen to be joined (#56), in order; `null` = not joining. */
+  chosen: readonly string[] | null
+  /** The Purpose of the highlighted group (#56). Read through `useActiveGroup`: it may be gone. */
+  groupId: string | null
   /** A Card or an Area is lifted (being dragged, or waiting on "¿Pasarla a…?"): sync holds what it fetched until the drop (#37). */
   lifted: boolean
 
@@ -59,7 +63,14 @@ export interface DeskState {
   closeAreaEditor: () => void
   setFocusCard: (id: string | null) => void
   setLifted: (lifted: boolean) => void
-  /** After an Import: closes the editors, search and Mis logros, which may point at Cards or Areas that are gone. The view is not reset here. */
+  startJoining: () => void
+  /** Chooses a Card or leaves it out, while joining. */
+  toggleChosen: (id: string) => void
+  stopJoining: () => void
+  /** Highlights a group; closes search, which dims Cards too. */
+  showGroup: (purposeId: string) => void
+  clearGroup: () => void
+  /** After an Import: closes the editors, search and Mis logros, and ends joining and the highlight, which may point at Cards or Areas that are gone. The view is not reset here. */
   resetAfterImport: () => void
 }
 
@@ -83,6 +94,8 @@ function createDeskStore() {
     winsBump: 0,
     areaEditor: null,
     focusCardId: null,
+    chosen: null,
+    groupId: null,
     lifted: false,
 
     setView: (view) => set({ view, flying: false }),
@@ -98,7 +111,7 @@ function createDeskStore() {
     },
     openEditor: (id, { isNew = false } = {}) => set({ editingId: id, newCardId: isNew ? id : null }),
     closeEditor: () => set({ editingId: null, newCardId: null }),
-    toggleSearch: () => set((state) => ({ searchOpen: !state.searchOpen, query: '' })),
+    toggleSearch: () => set((state) => ({ searchOpen: !state.searchOpen, query: '', groupId: null })),
     setQuery: (query) => set({ query }),
     // Replaced rather than queued: Wins can come fast, and a queue would lag behind the user.
     showToast: (title, detail) => {
@@ -114,8 +127,23 @@ function createDeskStore() {
     closeAreaEditor: () => set({ areaEditor: null }),
     setFocusCard: (id) => set({ focusCardId: id }),
     setLifted: (lifted) => set({ lifted }),
+    startJoining: () => set({ chosen: [], groupId: null }),
+    toggleChosen: (id) =>
+      set(({ chosen }) => ({ chosen: chosen && (chosen.includes(id) ? chosen.filter((other) => other !== id) : [...chosen, id]) })),
+    stopJoining: () => set({ chosen: null }),
+    showGroup: (purposeId) => set({ groupId: purposeId, searchOpen: false, query: '' }),
+    clearGroup: () => set({ groupId: null }),
     resetAfterImport: () =>
-      set({ editingId: null, newCardId: null, areaEditor: null, searchOpen: false, query: '', winsOpen: false }),
+      set({
+        editingId: null,
+        newCardId: null,
+        areaEditor: null,
+        searchOpen: false,
+        query: '',
+        winsOpen: false,
+        chosen: null,
+        groupId: null,
+      }),
   }))
 }
 

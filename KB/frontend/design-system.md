@@ -83,6 +83,8 @@ Components set the Area color as the custom property `--b` (`var(--color-sage)`,
 | `card-tint` | Card and editor fill: `color-mix(in oklab, var(--b) var(--card-tint), var(--color-sheet))` | `--card-tint` 10% / 14% (8% / 11% before #7) |
 | `area-tint` | Area region: soft, slightly irregular radial gradient of `--b`, no border | `--area-tint` 17% / 14% (13% / 10% before #7); `--tint-boost` 1.7 while lifted |
 | `paper-grain` | Faint SVG noise, 220 px tiles. Painted once on its own layer, one tile larger than the screen; the Desk moves it with a `transform` by the pan modulo 220 px, so panning never repaints it. It does not scale with the zoom: resizing the SVG noise every frame was ~85% of the paint work while moving (measured in change 2) | `--paper-grain-opacity` 0.05 / 0.07 |
+| `card-shadow` | Every Card's `box-shadow`, in layers that never replace each other: `--card-ring` (the ink ring of a search hit, a highlighted group or a chosen Card), `--card-sheets` (a Purpose) and `--card-drop` (`--shadow-paper`, or `--shadow-lift` while lifted) (#56) | — |
+| `card-stack` | A Purpose (#56): a 2 px border in its group's clip color (`--clip`; 5 px in the far look) and two more sheets showing 5 and 10 px down and right, edged with 60% of it. A finished Purpose keeps this border over `card-won`'s; the fill, title, seal and chip still wear the accent | — |
 | `card-won` | A finished Card (`data-finished:card-won`): the Area tint warmed with 10% accent, a 1.5 px border at 70% accent, and a 4 px halo at 12% accent drawn as `::after` (inset −5.5 px, radius 18 px), so it never fights the Card's own shadows (lifted, search hit) or the ink focus ring | — |
 
 The strength variables live on `:root` in `@layer base` (they are not theme colors, so not in `@theme`) and the dark block redefines them.
@@ -90,6 +92,15 @@ The strength variables live on `:root` in `@layer base` (they are not theme colo
 Other Desk paint, as arbitrary values in the components: Card border `color-mix(in oklab, var(--b) 18%, transparent)`; Area label `color-mix(in oklab, var(--b) 75%, var(--color-ink))`. A dragged Card previews its new Area through `--b-preview` (the Card's `--b` is `var(--b-preview, var(--color-…))`), so the drag code never touches a style React owns.
 
 **Search** outlines matching Cards with a 3 px **ink** ring and dims the rest to 18%. The mockup used the accent there; the app does not, because the accent is reserved for wins.
+
+**Joining is ink, never the accent** (#56): choosing or joining a Card is not a Win. Approved in [design/mtf-mockup-clip.html](../../design/mtf-mockup-clip.html).
+
+- **The clip button** is first in the Dock, before a divider: 38 px round, `Paperclip`; pressed, an `ink` fill with a `paper` icon.
+- **A chosen Card** has a 4 px ink ring and a 34 px ink check on its top-left corner (60 px in the far look); the seal keeps the top-right one.
+- **The highlighted group** has the search look: a 3 px ink ring, the rest at 18%.
+- **The clip** is a 28 px pill at the foot of the Card (24% of the Area color over `sheet`) with a `Paperclip` in a solid 20 px circle, then the Purpose's name or the count. The far look keeps the circle (46 px) and the count.
+- **One color per group**, only in that circle and on the Purpose's outline (`card-stack`): `nextClipColor` takes the Area color fewest groups use, preferring one no Area has, in an order of its own (`CLIP_COLORS` in `src/desk/joins.ts`: plum, teal, rose, olive…) so the first groups look clearly different. The Card keeps its Area's color.
+- **The joining bar and the group bar** are `FloatingBar`s: `sheet` fill, `rule` border, 84 px above the bottom. The toast goes from 92 to 152 px while one shows.
 
 **Where the accent is allowed** (change 3) — only on things the user did:
 
@@ -117,7 +128,7 @@ Everything else stays ink, pencil and paper: the Dock (its "Frasco" button inclu
 ## Typography
 
 - **Literata** (serif) — Card titles, Area labels (italic), wordmark `MTF` (26 px semibold italic; the capitals read heavier than the old lowercase `mtf` at 28 px), big numbers in Mis logros
-- **Figtree** (sans) — everything else, including the wordmark's **By Zynis** (12.5 px medium, `pencil`, upright) on the same baseline as `MTF`. It sits inside the `<h1>`, so the heading is named "MTF By Zynis", and it is the brand: a literal, never translated (#27). On screens wider than 520 px a `·` (`aria-hidden`) and the translated tagline follow, in `pencil`. No accent: the wordmark is not a Win
+- **Figtree** (sans) — everything else, including the wordmark's **By Zynis** (12.5 px medium, `pencil`, upright) on the same baseline as `MTF`. It sits inside the `<h1>`, so the heading is named "MTF By Zynis", and it is the brand: a literal, never translated (#27). On screens wider than 520 px a `·` (`aria-hidden`) and the translated tagline follow, in `pencil`. No accent: the wordmark is not a Win. Up to 340 px wide "By Zynis" is `sr-only`, because it touched the tools pill (#56); the heading keeps its name
 - Both bundled via `@fontsource` (offline). Tabular numbers wherever digits line up.
 - Packages: `@fontsource-variable/literata` (normal + `wght-italic.css`) and `@fontsource-variable/figtree` (normal), imported in `src/main.tsx`. Variable fonts: one file per style covers every weight.
 - Family names: `"Literata Variable"` and `"Figtree Variable"`.
@@ -133,10 +144,12 @@ Closed API: typed props, no `className`, no accent color.
 |---|---|---|
 | `Button` | `children`, `onClick?`, `variant?: 'primary' \| 'quiet' \| 'danger'` (default `quiet`), `type?`, `disabled?`, `pressed?` | `primary` = ink fill, `quiet` = `hover` fill (ink fill when `pressed`), `danger` = danger text, no fill. `pressed` → `aria-pressed`, for toggles such as the editor's Pin. `danger` and `pressed` were added in change 2; a pressed toggle uses ink, never the accent |
 | `Callout` | `message`, `actions: { label, onClick }[]` | The ink note above the Dock (bottom 84 px + safe area): ink fill, paper text, small buttons with a 16% paper fill. `role="note"`. Used by the install nudge only since #20 removed the first-run hint (it was moved out of `FirstRunHint` in change 4 so both could share it) |
+| `ChoiceRow` | `label`, `detail?`, `chosen`, `onClick` | One option of a short list as a full-width toggle (`aria-pressed`), at least 44 px tall; chosen = a 2 px ink outline. Used by the joining question (#56) |
+| `FloatingBar` | `label`, `children` | A small bar of controls above the Dock (bottom 84 px + safe area), at most as wide as the screen; `role="group"`. Used by joining and the highlighted group (#56) |
 | `IconButton` | `label` (required), `icon: LucideIcon`, `onClick?`, `pressed?` | 38px round; `label` → `aria-label`; `pressed` → `aria-pressed` |
 | `Segmented<T>` | `label`, `options: { value, label, dot? }[]`, `value`, `onChange` | `role="group"`; active option has `aria-pressed="true"`. `dot` (an `AreaColor`) draws a 7 px color dot before the label, as in the Dock (the Mis logros Area filter, #19). As wide as its options, wrapping onto more lines when they do not fit (12 Areas on a phone) |
 | `Sheet` | `open`, `onClose`, `title`, `closeLabel`, `children`, `tint?: AreaColor`, `actions?: ReactNode`, `hideTitle?: boolean`, `wide?: boolean` | `div role="dialog" aria-modal` over a scrim (not `<dialog>`: jsdom lacks `showModal()`); bottom sheet on phones, centered from 720px; closes on Esc, close button and scrim press; focus moves in on open and back to the trigger on close. `tint` fills the panel with `card-tint` in that Area color; `actions` render in the header before the close button; `hideTitle` keeps the `h2` for screen readers only (`sr-only`), so the dialog is still named. Change 2 added `tint`, `actions` and `hideTitle` for the Card editor; change 3 added `wide` (panel `min(880px, 100%)`) for Mis logros |
-| `Toast` | `message: { id, title, detail? } \| null` | Fixed pill above the Dock (bottom 92 px + safe area), ink fill and paper text, title in Literata 16 px, detail 13 px; enters with `animate-rise`, keyed by `id`. A `role="status" aria-live="polite"` region that is **always mounted** (empty when `null`) so screen readers announce each message; `pointer-events: none`. Added in change 3; `App` renders it from `deskStore.toast` |
+| `Toast` | `message: { id, title, detail? } \| null`, `raised?` | Fixed pill above the Dock (bottom 92 px + safe area; 152 px when `raised`, over a `FloatingBar`), ink fill and paper text, title in Literata 16 px, detail 13 px; enters with `animate-rise`, keyed by `id`. A `role="status" aria-live="polite"` region that is **always mounted** (empty when `null`) so screen readers announce each message; `pointer-events: none`. Added in change 3; `App` renders it from `deskStore.toast` |
 
 UI components receive their texts as props (e.g. `closeLabel`); they do not read the i18n store.
 

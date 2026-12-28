@@ -8,6 +8,7 @@ import { areaName } from './areas'
 import { useDeskStore } from './deskStore'
 import { measureCardHeights, viewport } from './dom'
 import { areaView, fitRect } from './geometry'
+import { JoinButton } from './JoinButton'
 import { showWholeDesk } from './view'
 
 /** The Jar and its caption with paper around it, at no more than 100%. */
@@ -46,10 +47,15 @@ function ToolButton({ icon: Icon, label, onClick }: { icon: LucideIcon; label: s
   )
 }
 
-/** The bottom Dock: fly to each stored Area, the Jar, See all, Tidy up. Scrolls sideways when narrow. */
+function Divider() {
+  return <span aria-hidden="true" className="mx-1 h-[22px] w-px flex-none bg-rule" />
+}
+
+/** The bottom Dock: join Cards, fly to each stored Area, the Jar, See all, Tidy up (not while joining). Scrolls sideways when narrow. */
 export function Dock() {
   const t = useT()
   const areas = useAppStore((state) => state.data.areas)
+  const joining = useDeskStore((state) => state.chosen !== null)
 
   return (
     <div className="pointer-events-none fixed right-[84px] bottom-[calc(18px+env(safe-area-inset-bottom,0px))] left-3.5 z-10 flex justify-center max-[520px]:right-[82px] max-[520px]:left-2.5 max-[520px]:justify-start">
@@ -57,6 +63,8 @@ export function Dock() {
         aria-label={t('areas')}
         className="pointer-events-auto flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full bg-float p-[5px] shadow-paper backdrop-blur-[10px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
+        <JoinButton />
+        <Divider />
         {areas.map((area) => (
           <DockButton
             key={area.id}
@@ -67,10 +75,10 @@ export function Dock() {
             {areaName(area, t)}
           </DockButton>
         ))}
-        <span aria-hidden="true" className="mx-1 h-[22px] w-px flex-none bg-rule" />
+        <Divider />
         <ToolButton icon={JarIcon} label={t('jar')} onClick={goToJar} />
         <ToolButton icon={Scan} label={t('seeAll')} onClick={showWholeDesk} />
-        <ToolButton icon={LayoutGrid} label={t('tidyUp')} onClick={tidyUp} />
+        {!joining && <ToolButton icon={LayoutGrid} label={t('tidyUp')} onClick={tidyUp} />}
       </nav>
     </div>
   )
