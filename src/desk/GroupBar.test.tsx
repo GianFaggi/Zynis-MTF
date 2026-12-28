@@ -1,9 +1,10 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import App from '../App'
 import { useAppStore } from '../store/appStore'
 import { makeCard } from '../test/fixtures'
+import { restorePointerCapture, stubPointerCapture } from '../test/pointerCapture'
 import { resetStores } from '../test/stores'
 import { useDeskStore } from './deskStore'
 import { toScreen } from './geometry'
@@ -30,7 +31,10 @@ async function renderHighlighted() {
 describe('a highlighted group', () => {
   beforeEach(() => {
     resetStores({ cards })
+    stubPointerCapture()
   })
+
+  afterEach(restorePointerCapture)
 
   it('every clip of the group has its color; the Purpose counts the Card in the Jar', () => {
     render(<App />)

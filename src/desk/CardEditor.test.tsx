@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '../store/appStore'
 import { makeArea, makeCard, makeItem, rowOfAreas } from '../test/fixtures'
+import { restorePointerCapture, stubPointerCapture } from '../test/pointerCapture'
 import { resetStores } from '../test/stores'
 import { CardEditor } from './CardEditor'
 import { useDeskStore } from './deskStore'
@@ -285,13 +286,12 @@ describe('CardEditor', () => {
 
     beforeEach(() => {
       // jsdom has no layout and no pointer capture (see InkBox.test.tsx).
-      Element.prototype.setPointerCapture = vi.fn()
-      Element.prototype.hasPointerCapture = vi.fn(() => true)
-      Element.prototype.releasePointerCapture = vi.fn()
+      stubPointerCapture()
       vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ x: 0, y: 0, width: 500, height: 200 }))
     })
 
     afterEach(() => {
+      restorePointerCapture()
       vi.restoreAllMocks()
     })
 
