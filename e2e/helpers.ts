@@ -2,8 +2,8 @@ import { expect, type CDPSession, type Locator, type Page } from '@playwright/te
 import type { Area, Card, MtfData } from '../src/types/index.ts'
 
 // Shared e2e helpers (KB/frontend/testing.md). Tests seed `mtf_data` directly and
-// reload, so each one starts from a known Desk. The Welcome Card is marked as placed
-// unless a test asks for it, so no extra Card sits on the Desk.
+// reload, so each one starts from a known Desk. The Welcome Card is marked as placed and
+// the News as seen unless a test asks for them, so nothing extra is on the screen.
 
 export const AREAS: Area[] = [
   { id: 'a1', key: 'work', color: 'sage', rect: { x: 80, y: 120, w: 980, h: 1000 }, createdAt: 1, updatedAt: 1 },
@@ -29,6 +29,14 @@ export function card({ position, ...rest }: CardInput): Card {
 }
 
 /**
+ * Marks all the News as seen, today's and any added later, before any page script runs: a device
+ * with its Welcome Card placed counts as in use, so MTF would show it "Lo nuevo en MTF" (#58).
+ */
+export async function skipNews(page: Page) {
+  await page.addInitScript(() => localStorage.setItem('mtf_news_seen', '999999'))
+}
+
+/**
  * Marks the Welcome Card as already placed before any page script runs. It must come
  * before the first `goto`: by the time a later write lands, that first load has already
  * saved a Welcome Card in `mtf_data`. Only the flag, never the data, so reloads stay safe.
@@ -37,15 +45,17 @@ async function skipWelcome(page: Page) {
   await page.addInitScript(() => localStorage.setItem('mtf_welcome_placed', '1'))
 }
 
-/** Opens MTF, waits for the Desk's first view and its fonts. A blank Desk unless `welcome`. */
-export async function openApp(page: Page, { welcome = false } = {}) {
+/** Opens MTF, waits for the Desk's first view and its fonts. A blank Desk unless `welcome`, with no notice unless `news`. */
+export async function openApp(page: Page, { welcome = false, news = false } = {}) {
+  if (!news) await skipNews(page)
   if (!welcome) await skipWelcome(page)
   await page.goto('/')
   await waitForDesk(page)
 }
 
-/** Opens MTF over a stored document (default Areas a1–a3 unless given). With `welcome`, as a device that never had its Welcome Card. */
-export async function seedDesk(page: Page, data: Partial<MtfData>, { welcome = false } = {}) {
+/** Opens MTF over a stored document (default Areas a1–a3 unless given). With `welcome`, as a device that never had its Welcome Card; with `news`, as one that has not seen the News. */
+export async function seedDesk(page: Page, data: Partial<MtfData>, { welcome = false, news = false } = {}) {
+  if (!news) await skipNews(page)
   const doc: MtfData = { schemaVersion: 1, areas: AREAS, cards: [], events: [], ...data }
   if (!welcome) await skipWelcome(page)
   await page.goto('/')
@@ -97,6 +107,24 @@ export async function emptyPaper(page: Page) {
 export async function center(locator: Locator) {
   const box = (await locator.boundingBox())!
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
+
+/** The pairs of visible boxes that overlap by more than a pixel, once at rest: a toast rises into its place. */
+export async function overlaps(locators: Record<string, Locator>) {
+  for (const locator of Object.values(locators)) {
+    await locator.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)))
+  }
+  const boxes = await Promise.all(Object.entries(locators).map(async ([name, locator]) => ({ name, box: (await locator.boundingBox())! })))
+  return boxes.flatMap((a, index) =>
+    boxes
+      .slice(index + 1)
+      .filter(
+        (b) =>
+          Math.min(a.box.x + a.box.width, b.box.x + b.box.width) - Math.max(a.box.x, b.box.x) > 1 &&
+          Math.min(a.box.y + a.box.height, b.box.y + b.box.height) - Math.max(a.box.y, b.box.y) > 1,
+      )
+      .map((b) => `${a.name} / ${b.name}`),
+  )
 }
 
 /** The world transform scale, read from the DOM. */

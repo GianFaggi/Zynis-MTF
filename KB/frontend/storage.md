@@ -122,6 +122,7 @@ interface MtfData {         // the whole `mtf_data` document
 | `mtf_handwriting` | `'1'` while "Escritura a mano" is on, `'0'` once turned off; missing or anything else reads as off. It only offers the handwriting box: handwriting a Card already has always shows. A device setting, not part of `mtf_data` or the Backup, not synced; an Import leaves it alone. **No schema bump** | #47 |
 | `mtf_pens` | `Pens` as JSON: `{ chosen, pens }`, the handwriting box's four pens (`InkStyle`s) and the index (0–3) of the chosen one. Missing, invalid JSON or malformed in any part (not four pens, a width that is not an integer 1–40, pens 2–4 without a `#rrggbb` color, `chosen` out of range) reads as the defaults (`DEFAULT_PENS`: Tinta, `#3a78c2`, `#d0443a`, `#2f9a5e`, all Medio, Tinta chosen). Tinta's color is read as `null` whatever is stored. Written on each choose or edit. A device setting, not part of `mtf_data` or the Backup, not synced; an Import leaves it alone. **No schema bump** | #51 |
 | `mtf_fetch_on_arrival` | `'0'` while "Traer lo nuevo al entrar" is off, `'1'` once turned back on; missing or anything else reads as **on** (the default, the reverse of `mtf_handwriting`). Off, an arrival only sends what is pending ([architecture.md](architecture.md#sync-37)). A device setting, not part of `mtf_data` or the Backup, not synced; an Import and a sign-out leave it alone. **No schema bump** | #57 |
+| `mtf_news_seen` | The highest News id this device has seen, as a whole number (`2`); missing or anything else reads as `null`. With `null`, `startNews()` tells a new device (no `mtf_welcome_placed` yet: everything taken as seen) from one in use before #58 (everything unseen). Written by "Entendido", and at launch when there is nothing to show; it only goes up ([pwa.md](pwa.md#lo-nuevo-58)). A device setting, not part of `mtf_data` or the Backup, not synced; an Import and a sign-out leave it alone. **No schema bump** | #58 |
 
 ## Storage layer API (`src/lib/storage.ts`)
 
@@ -137,6 +138,8 @@ interface MtfData {         // the whole `mtf_data` document
 | `saveWelcomePlaced()` | Writes `'1'` |
 | `loadInstallNudgeSeen(): boolean` | `true` only when `mtf_install_nudge_seen` is `'1'`; `false` when unset or storage refuses to read |
 | `saveInstallNudgeSeen()` | Writes `'1'` |
+| `loadNewsSeen(): number \| null` | The stored id; `null` when unset, damaged, or storage refuses to read |
+| `saveNewsSeen(id)` | Writes the id, unless a higher one is stored |
 | `loadArrangement(): SavedArrangement \| null` | `null` when unset, damaged or storage refuses to read: nothing saved |
 | `saveArrangement(arrangement)` | Writes the whole arrangement, replacing the previous one |
 | `loadAreaJars(): boolean` | `true` only when `mtf_area_jars` is `'1'`; `false` when unset, `'0'`, anything else, or storage refuses to read |
@@ -177,7 +180,7 @@ A **Backup** is one JSON file, `mtf-backup-YYYY-MM-DD.json` (local date of the e
 }
 ```
 
-- `data.schemaVersion` is the only version number. Device settings (`mtf_language`, `mtf_theme`, `mtf_welcome_placed`, `mtf_install_nudge_seen`, `mtf_arrangement`, `mtf_area_jars`, `mtf_handwriting`, `mtf_pens`, `mtf_fetch_on_arrival`, plus the device keys `mtf_session` and `mtf_sync`) are never in the file, and an Import leaves them as they were. Pretty-printed with 2 spaces.
+- `data.schemaVersion` is the only version number. Device settings (`mtf_language`, `mtf_theme`, `mtf_welcome_placed`, `mtf_install_nudge_seen`, `mtf_arrangement`, `mtf_area_jars`, `mtf_handwriting`, `mtf_pens`, `mtf_fetch_on_arrival`, `mtf_news_seen`, plus the device keys `mtf_session` and `mtf_sync`) are never in the file, and an Import leaves them as they were. Pretty-printed with 2 spaces.
 - The pure functions live in `src/backup/backup.ts`: `backupFileName(date)`, `makeBackup(data, now)` and `readBackup(text)`. `src/backup/validate.ts` (`isValidData`) checks the entities; `src/backup/deliver.ts` shares or downloads the file.
 - **Reading a Backup** (`readBackup`) is stricter than `loadData()`, because the file comes from outside:
   - **not a Backup**: longer than 5 MB, not JSON, not an object, or `format !== 'mtf-backup'`

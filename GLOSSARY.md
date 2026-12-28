@@ -112,6 +112,12 @@ _Avoid_: Stats, dashboard, streak, progress report
 Taking a Card out of the Jar from Mis logros. The Card goes back on the Desk inside its Area, on top of the others. A Purpose comes back with its whole Group, each Card to its own Area; while a Purpose is in the Jar, only it has Devolver.
 _Avoid_: Restore, undo, unarchive
 
+## Updates
+
+**News** (ES: **Lo nuevo**, on screen **Lo nuevo en MTF** / **What's new in MTF**):
+What a version of MTF brought, told in one or two plain sentences with no version numbers. A single one is "a piece of News". After an update a small notice shows the News that device has not seen, until the user activates **Entendido** (EN: **Got it**); Settings keeps the last three. A new device never sees the notice: it gets the Welcome Card. Some News needs an Account and is shown only while signed in. Not to be confused with **Traer lo nuevo al entrar** (Sync), where "lo nuevo" is the notes from another device.
+_Avoid_: Changelog, release notes, item (that is a line of a Card), update notice
+
 ## Data
 
 **Backup** (ES: **copia de seguridad**, **copia**):

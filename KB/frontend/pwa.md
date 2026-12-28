@@ -25,9 +25,28 @@ Configured in `vite.config.ts` (`VitePWA({...})`), strategy `generateSW` (the pl
 
 ### Update flow (decided in change 1): silent, no toast
 
-A new deploy → the browser fetches the new `sw.js` (Vercel serves it with `max-age=0, must-revalidate`) → the new worker installs, activates at once and takes over, and old precaches are removed. The open page is **not reloaded**, so nothing interrupts the user; the next launch runs the new version with the same localStorage data. No "Nueva versión lista" toast in the MVP.
+A new deploy → the browser fetches the new `sw.js` (Vercel serves it with `max-age=0, must-revalidate`) → the new worker installs, activates at once and takes over, and old precaches are removed. The open page is **not reloaded**, so nothing interrupts the user; the next launch runs the new version with the same localStorage data. No "Nueva versión lista" toast. Since #58 that next launch may tell what changed ([Lo nuevo](#lo-nuevo-58)), always after the update and never asking for anything.
 
 Risk: a page still running old JS that lazy-loads a chunk the new worker removed. MTF has one bundle and no lazy routes; revisit if code splitting is added.
+
+### Lo nuevo (#58)
+
+After an update that brings something noticeable, the first launch shows a small notice, "Lo nuevo en MTF", with "Entendido". Code in `src/news/`.
+
+- **The list** is `NEWS` in `entries.ts`, oldest first: `{ id, text: { es, en }, needsAccount? }`. There are no version numbers. The id is a plain counter (1, 2, 3… in the order they reach `main`), never reused. Each text has at most 160 characters; `entries.test.ts` checks it.
+- **To add News**: append an entry with the "Lo nuevo" line of the change's proposal. Every proposal defines that line or says it has none (`openspec/config.yaml`).
+- **What to show is decided once per launch** by `startNews()`, called from `main.tsx` **before** `placeWelcomeOnce()`, because it reads the key that one writes:
+
+  | `mtf_news_seen` | `mtf_welcome_placed` | Result |
+  |---|---|---|
+  | missing | missing | New device, or storage refused: no notice, everything taken as seen |
+  | missing | `'1'` | In use before #58: everything is unseen |
+  | a number | any | Unseen = a higher id |
+
+- **`needsAccount`** News is shown only with a session. If it is all that is left and there is no session, it is taken as seen, so it is not told as new months later.
+- **"Entendido"** saves the highest id. Without it the notice returns on the next launch. Going back to an earlier deploy never lowers the marker.
+- **Settings → Lo nuevo en MTF** (`NewsSection`) lists the three newest, seen or not; there the session is read live.
+- The install nudge waits while the notice shows. Its look and place: [design-system.md](design-system.md#lo-nuevo-58).
 
 ## Address
 
@@ -71,7 +90,7 @@ Added in change 4. Installing is what protects the notes on iPhone (see iOS spec
   | `prompt` | the browser fired `beforeinstallprompt` (Chromium) | the "why" text and an "Instalar MTF" `primary` button that opens the browser's dialog |
   | `manual` | anything else (Firefox, desktop Safari…) | the "why" text and where to look in the browser menu |
 - **`beforeinstallprompt` is captured in `main.tsx`**, by `listenForInstall()` before React mounts, because Chromium can fire it early. The handler calls `preventDefault()` (no mini-infobar: Settings offers it) and keeps the event in `installStore`. `install()` calls its `prompt()` once and drops it (an event can be used once). `appinstalled` sets `installed` and drops it.
-- **The nudge** (`InstallNudge.tsx`, through the shared `Callout`): "Instalá MTF para que tus notas estén más seguras." with "Cómo" (opens Settings) and "Ahora no". It appears when the number of `note` events grows during the session (a new Card was kept; a reload with notes never triggers it, and neither does a Welcome Card, which writes no `note`) **and** at that moment the mode is `ios` or `prompt` and `mtf_install_nudge_seen` is not set. Until #20 it also waited for the first-run hint to be dismissed. Either button, or `installed` becoming true, writes `mtf_install_nudge_seen = '1'`: once per device.
+- **The nudge** (`InstallNudge.tsx`, through the shared `Callout`): "Instalá MTF para que tus notas estén más seguras." with "Cómo" (opens Settings) and "Ahora no". It appears when the number of `note` events grows during the session (a new Card was kept; a reload with notes never triggers it, and neither does a Welcome Card, which writes no `note`) **and** at that moment the mode is `ios` or `prompt` and `mtf_install_nudge_seen` is not set. Until #20 it also waited for the first-run hint to be dismissed. It waits while a bar is over the Dock (#56) or "Lo nuevo en MTF" is showing (#58), and appears afterwards. Either button, or `installed` becoming true, writes `mtf_install_nudge_seen = '1'`: once per device.
 - **Persistent storage** is asked for from `App` through `usePersistentStorage()`, the first time in a launch that the data holds a Card ([storage.md](storage.md#persistent-storage)). Chrome grants it silently (installed apps and engagement raise the odds), so asking on every launch until granted lets a later install count; Safari grants it mostly to Home Screen apps; Firefox asks the user, which is why it waits for the first Card.
 
 ## iOS specifics

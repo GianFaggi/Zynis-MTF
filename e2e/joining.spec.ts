@@ -1,5 +1,5 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
-import { Touch, card, center, deskCard, deskScale, seedDesk, storedData, zoomInIfFar } from './helpers.ts'
+import { expect, test, type Page } from '@playwright/test'
+import { Touch, card, center, deskCard, deskScale, overlaps, seedDesk, storedData, zoomInIfFar } from './helpers.ts'
 
 test.use({ locale: 'es-AR' })
 
@@ -50,24 +50,6 @@ async function choose(page: Page, ...ids: string[]) {
 async function joinsOf(page: Page) {
   const { cards } = await storedData(page)
   return Object.fromEntries(cards.map((one) => [one.id, one.purposeId ?? null]))
-}
-
-/** The pairs of visible boxes that overlap by more than a pixel, once at rest: a toast rises into its place. */
-async function overlaps(locators: Record<string, Locator>) {
-  for (const locator of Object.values(locators)) {
-    await locator.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)))
-  }
-  const boxes = await Promise.all(Object.entries(locators).map(async ([name, locator]) => ({ name, box: (await locator.boundingBox())! })))
-  return boxes.flatMap((a, index) =>
-    boxes
-      .slice(index + 1)
-      .filter(
-        (b) =>
-          Math.min(a.box.x + a.box.width, b.box.x + b.box.width) - Math.max(a.box.x, b.box.x) > 1 &&
-          Math.min(a.box.y + a.box.height, b.box.y + b.box.height) - Math.max(a.box.y, b.box.y) > 1,
-      )
-      .map((b) => `${a.name} / ${b.name}`),
-  )
 }
 
 test('joins Cards of two Areas under a new name, offline and with no request out, and keeps them after a reload', async ({ page, context, baseURL }) => {

@@ -12,6 +12,7 @@ export const LANGUAGE_KEY = 'mtf_language'
 export const THEME_KEY = 'mtf_theme'
 export const WELCOME_PLACED_KEY = 'mtf_welcome_placed'
 export const INSTALL_NUDGE_SEEN_KEY = 'mtf_install_nudge_seen'
+export const NEWS_SEEN_KEY = 'mtf_news_seen'
 export const ARRANGEMENT_KEY = 'mtf_arrangement'
 export const AREA_JARS_KEY = 'mtf_area_jars'
 export const HANDWRITING_KEY = 'mtf_handwriting'
@@ -184,6 +185,18 @@ export function loadInstallNudgeSeen(): boolean {
 
 export function saveInstallNudgeSeen(): void {
   write(INSTALL_NUDGE_SEEN_KEY, '1')
+}
+
+/** The highest News id this device has seen (#58); `null` when unset, damaged or refused. */
+export function loadNewsSeen(): number | null {
+  const raw = read(NEWS_SEEN_KEY)
+  return raw !== null && /^\d+$/.test(raw) ? Number(raw) : null
+}
+
+/** Never lowers the stored id, so going back to an earlier deploy cannot make old News return. */
+export function saveNewsSeen(id: number): void {
+  const seen = loadNewsSeen()
+  if (seen === null || id > seen) write(NEWS_SEEN_KEY, String(id))
 }
 
 /**

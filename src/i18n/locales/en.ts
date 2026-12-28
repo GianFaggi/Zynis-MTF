@@ -202,6 +202,9 @@ export const en: Messages = {
   introduction: 'Introduction',
   seeIntro: 'See the introduction',
 
+  newsTitle: "What's new in MTF",
+  newsClose: 'Got it',
+
   waitEntering: 'Signing in…',
   waitConnecting: 'Connecting…',
   waitWaking: 'The server is waking up. The first time each day it can take up to a minute.',

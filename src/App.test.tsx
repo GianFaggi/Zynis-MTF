@@ -6,6 +6,8 @@ import { initialAccountState, useAccountStore } from './account/accountStore'
 import { makeBackup } from './backup/backup'
 import { useDeskStore } from './desk/deskStore'
 import { HANDWRITING_KEY, LANGUAGE_KEY, THEME_KEY, emptySync, saveSession, saveSync } from './lib/storage'
+import { NEWS } from './news/entries'
+import { useNewsStore } from './news/newsStore'
 import { createAppStore, useAppStore } from './store/appStore'
 import { USER_AGENTS, restoreDevice, stubDevice } from './test/device'
 import { makeArea, makeCard, makeData, rowOfAreas } from './test/fixtures'
@@ -169,13 +171,13 @@ describe('App', () => {
     expect(within(screen.getByRole('group', { name: 'Escritura a mano' })).getByRole('button', { name: 'Sí' })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('Settings shows the account, the language, the theme, the Areas, the Backup, the install and the introduction sections, in that order', async () => {
+  it('Settings shows the account, the language, the theme, the Areas, the Backup, the install, the News and the introduction sections, in that order', async () => {
     render(<App />)
     await userEvent.click(screen.getByRole('button', { name: 'Ajustes' }))
     const settings = screen.getByRole('dialog', { name: 'Ajustes' })
 
     const labels = [...settings.querySelectorAll('span.uppercase')].map((label) => label.textContent)
-    expect(labels).toEqual(['Cuenta', 'Idioma', 'Tema', 'Escritura a mano', 'Áreas', 'Copia de seguridad', 'Instalar la app', 'Introducción'])
+    expect(labels).toEqual(['Cuenta', 'Idioma', 'Tema', 'Escritura a mano', 'Áreas', 'Copia de seguridad', 'Instalar la app', 'Lo nuevo en MTF', 'Introducción'])
     expect(within(settings).getByRole('button', { name: 'Exportar copia' })).toBeInTheDocument()
     expect(within(settings).getByRole('button', { name: 'Importar copia' })).toBeInTheDocument()
   })
@@ -214,7 +216,9 @@ describe('App', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Ajustes' }))
     const settings = screen.getByRole('dialog', { name: 'Ajustes' })
 
-    const rows = within(settings).getAllByRole('listitem').map((row) => row.textContent)
+    // Only the Areas: the News section is a list too.
+    const areas = within(settings).getByRole('button', { name: 'Trabajo' }).closest('ul')!
+    const rows = within(areas).getAllByRole('listitem').map((row) => row.textContent)
     expect(rows).toEqual(['Trabajo', 'Vida', 'Recordar'])
     expect(within(settings).getByRole('button', { name: 'Nueva área' })).toBeInTheDocument()
   })
@@ -300,6 +304,21 @@ describe('App', () => {
 
     const settings = screen.getByRole('dialog', { name: 'Ajustes' })
     expect(within(settings).getByText('Elegí “Agregar a inicio”.')).toBeInTheDocument()
+  })
+
+  it('the install nudge waits for "Lo nuevo en MTF" to be closed (#58)', async () => {
+    stubDevice({ userAgent: USER_AGENTS.iphone, touchPoints: 5 })
+    useNewsStore.setState({ notice: NEWS })
+    render(<App />)
+    act(() => {
+      const { data } = useAppStore.getState()
+      useAppStore.setState({ data: { ...data, events: [{ id: 'n1', type: 'note', at: Date.now() }] } })
+    })
+    expect(screen.queryByRole('button', { name: 'Cómo' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Entendido' }))
+    expect(screen.queryByRole('region', { name: 'Lo nuevo en MTF' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cómo' })).toBeInTheDocument()
   })
 
   it('"Ver introducción" closes Settings, places a Welcome Card on top in the first Area and flies to it', async () => {

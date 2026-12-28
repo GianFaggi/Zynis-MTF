@@ -27,6 +27,9 @@ import { languageNames, useT } from './i18n'
 import { InstallNudge } from './install/InstallNudge'
 import { InstallSection } from './install/InstallSection'
 import { applyTheme } from './lib/theme'
+import { NewsNotice } from './news/NewsNotice'
+import { NewsSection } from './news/NewsSection'
+import { useNewsStore } from './news/newsStore'
 import { useAppStore } from './store/appStore'
 import { usePersistentStorage } from './store/usePersistentStorage'
 import { SyncChoice } from './sync/SyncChoice'
@@ -89,6 +92,7 @@ export default function App() {
   const toast = useDeskStore((state) => state.toast)
   const joining = useDeskStore((state) => state.chosen !== null)
   const barShown = useBarShown()
+  const newsShown = useNewsStore((state) => state.notice.length > 0)
   const syncing = useSyncStore((state) => state.syncing)
   // Built here, unlike `languageOptions`: the theme names are translated.
   const themeOptions: { value: Theme; label: string }[] = [
@@ -128,10 +132,11 @@ export default function App() {
       </div>
 
       <SearchBox />
+      <NewsNotice />
       <Dock />
       <JoiningBar />
       <GroupBar />
-      <InstallNudge onHow={() => setSettingsOpen(true)} waiting={barShown} />
+      <InstallNudge onHow={() => setSettingsOpen(true)} waiting={barShown || newsShown} />
 
       {!joining && (
         <button
@@ -199,6 +204,7 @@ export default function App() {
           }}
         />
         <InstallSection />
+        <NewsSection />
         <WelcomeSection
           onShow={() => {
             setSettingsOpen(false)

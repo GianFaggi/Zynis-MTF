@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { MtfData, SyncRecord, SyncState } from '../src/types/index.ts'
-import { AREAS, Touch, card, center, deskCard, emptyPaper, storedData, waitForDesk } from './helpers.ts'
+import { AREAS, Touch, card, center, deskCard, emptyPaper, skipNews, storedData, waitForDesk } from './helpers.ts'
 
 // Sync in a real browser (#37). The API is mocked with `page.route` at its own address, which the
 // production build calls; nothing here reaches a real server.
@@ -45,6 +45,7 @@ async function mockSyncApi(page: Page, pull: (after: number) => PullAnswer | Pro
 
 /** Opens MTF signed in, over a stored Desk and sync state (a device that already synced unless given). */
 async function openSignedIn(page: Page, data: Partial<MtfData>, sync: Partial<SyncState> = { owner: EMAIL, cursor: 10 }) {
+  await skipNews(page)
   await page.addInitScript(() => localStorage.setItem('mtf_welcome_placed', '1'))
   await page.goto('/')
   await page.evaluate(

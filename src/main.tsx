@@ -9,6 +9,7 @@ import { readGoogleWait } from './account/google'
 import { listenForAccountLinks } from './account/links'
 import { listenForInstall } from './install/installStore'
 import { applyTheme } from './lib/theme'
+import { startNews } from './news/news'
 import { useAppStore } from './store/appStore'
 import { startSyncTriggers } from './sync/triggers'
 import { placeWelcomeOnce } from './welcome/welcome'
@@ -44,6 +45,8 @@ if (googleWait) {
     ),
   )
 } else {
+  // Before the Welcome Card: having had one is what tells a device in use from a new one.
+  startNews()
   // Once per device, before the Desk's first view, which frames it.
   placeWelcomeOnce()
   // A mail link (#verify= / #reset=), now or later: opens the Account sheet on its step and clears the address.

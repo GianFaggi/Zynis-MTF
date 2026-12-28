@@ -56,8 +56,10 @@ Shared helpers live in `e2e/helpers.ts`:
 
 | Helper | What |
 |---|---|
-| `openApp(page, { welcome })` | Opens MTF and waits for the Desk's first view (after `document.fonts.ready`). A blank Desk unless `welcome: true` (a first launch, with its Welcome Card) |
-| `seedDesk(page, data, { welcome })` | Writes `mtf_data` (default Areas `a1`–`a3` unless given) with `page.evaluate`, reloads, waits. Not `addInitScript` for the data: that would overwrite it on every reload and break "survives a reload" tests. With `welcome: true` it also removes `mtf_welcome_placed` before the reload, so the seeded Desk is a device in use that never had its Welcome Card |
+| `openApp(page, { welcome, news })` | Opens MTF and waits for the Desk's first view (after `document.fonts.ready`). A blank Desk unless `welcome: true` (a first launch, with its Welcome Card) |
+| `seedDesk(page, data, { welcome, news })` | Writes `mtf_data` (default Areas `a1`–`a3` unless given) with `page.evaluate`, reloads, waits. Not `addInitScript` for the data: that would overwrite it on every reload and break "survives a reload" tests. With `welcome: true` it also removes `mtf_welcome_placed` before the reload, so the seeded Desk is a device in use that never had its Welcome Card |
+| `skipNews(page)` | Marks all the News as seen, today's and later (#58); `openApp` and `seedDesk` call it unless `news: true` |
+| `overlaps(locators)` | The pairs of boxes that overlap by more than a pixel, once their animations end |
 | `waitForDesk(page)` | Waits for an Area label, the fonts and two frames, so the first view has reached the DOM; for a test's own `reload()` |
 | `card(...)`, `AREAS` | Builders for seeded data |
 | `areaLabel`, `deskCard`, `storedData`, `center`, `deskScale`, `cardColor`, `cssColor`, `emptyPaper` | Locators and reads (scale from the world's computed transform; `--b` resolved to a color; a screen point on empty paper, asserted free of Cards, labels and buttons) |
@@ -108,6 +110,15 @@ Shared helpers live in `e2e/helpers.ts`:
 - **The Jar on desktop**: "Ver todo" first, so the Card and the Jar are both on screen (far look), then a mouse drop grabbed near the Card's top edge (`grip`). Unchecked: "Todavía no" + "Te faltan 3 elementos". After checking the three Items at the first view (near look) the counter reads 4 (3 Item Wins + 1 Card Win); the drop puts it in and the counter stays 4.
 - **Phone**: press and hold 450 ms on the title, then `Touch.drag`; it moves, and no Item becomes checked.
 - Delete through the editor and reload: nothing comes back. Settings → "Ver introducción" on a blank Desk places one and shows it in the near look.
+
+### Lo nuevo (`e2e/whats-new.spec.ts`, #58)
+
+- **Every other spec has the News marked as seen**: `openApp` and `seedDesk` call `skipNews`, which writes `mtf_news_seen = '999999'` before any page script, so News added later touches no test. It is needed because a device with `mtf_welcome_placed` counts as in use and would get the notice. A spec that sets that key itself calls `skipNews` too (`sync.spec.ts`). `news: true` leaves it out.
+- The expected texts are read from `NEWS`, never copied, so the file needs no change when News is added.
+- A session is only the `mtf_session` key, with the API's address aborted: the notice never needs an answer.
+- The seeded Card sits at y 760, clear of the notice in the first view of both projects.
+- **Nothing overlaps** at 320 and 360 px uses `overlaps(locators)`, now in `e2e/helpers.ts`, with the toast of a Card that goes into the Jar.
+- Unit tests pass their own list to `startNews(entries)`, `closeNews(entries)` and `NewsSection`; only `entries.test.ts` checks the real one.
 
 ### Backup (`e2e/backup.spec.ts`, change 4)
 

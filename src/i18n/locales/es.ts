@@ -206,6 +206,9 @@ export const es = {
   introduction: 'Introducción',
   seeIntro: 'Ver introducción',
 
+  newsTitle: 'Lo nuevo en MTF',
+  newsClose: 'Entendido',
+
   waitEntering: 'Entrando…',
   waitConnecting: 'Conectando…',
   waitWaking: 'El servidor se está despertando. La primera vez del día puede tardar hasta un minuto.',

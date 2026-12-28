@@ -33,6 +33,7 @@ rules:
     - Map every acceptance criterion of the GitHub issue to the proposal scope, and state what is out of scope.
     - The Desk must keep working with no server and no account; a server feature (accounts, sync) is optional and never blocks or waits in front of the Desk.
     - Keep the desk free; never introduce tabs, columns or grids that decide where Cards go.
+    - State the change's "Lo nuevo" line for users in Spanish and English (plain words, no version numbers, at most 160 characters each, and whether it needs an Account), or state that it has none and why.
   design:
     - When a domain term is introduced or sharpened, add or update it in GLOSSARY.md as part of the change.
     - When a decision is hard to reverse (data model, storage schema, library choice), record it as an ADR in docs/adr/.
@@ -44,6 +45,7 @@ rules:
   tasks:
     - Include tasks to update the affected KBs and to write or update the tests of what changes.
     - Tests are verified in CI, not locally. A task is verified by its tests being written, never by a local test run; do not add tasks that run the suites.
+    - When the proposal has a "Lo nuevo" line, include a task that appends it to NEWS in src/news/entries.ts (KB/frontend/pwa.md, Lo nuevo).
     - Include Playwright tasks for any change to drag, pan, zoom or the Jar.
     - Include a task to add or update the matching aprendizaje/ note when a new tool is introduced.
 

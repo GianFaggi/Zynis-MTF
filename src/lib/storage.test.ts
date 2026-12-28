@@ -22,6 +22,7 @@ import {
   SCHEMA_VERSION,
   SESSION_KEY,
   THEME_KEY,
+  NEWS_SEEN_KEY,
   WELCOME_PLACED_KEY,
   emptyData,
   loadAreaJars,
@@ -33,6 +34,7 @@ import {
   loadPens,
   loadInstallNudgeSeen,
   loadLanguage,
+  loadNewsSeen,
   loadSession,
   loadTheme,
   loadWelcomePlaced,
@@ -46,6 +48,7 @@ import {
   savePens,
   saveInstallNudgeSeen,
   saveLanguage,
+  saveNewsSeen,
   saveSession,
   saveTheme,
   saveWelcomePlaced,
@@ -281,6 +284,43 @@ describe('install nudge flag', () => {
       throw new DOMException('blocked', 'SecurityError')
     })
     expect(loadInstallNudgeSeen()).toBe(false)
+  })
+})
+
+describe('News marker (#58)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('is null until saved, then reads back', () => {
+    expect(loadNewsSeen()).toBeNull()
+    saveNewsSeen(2)
+    expect(localStorage.getItem(NEWS_SEEN_KEY)).toBe('2')
+    expect(loadNewsSeen()).toBe(2)
+  })
+
+  it('goes up and never down', () => {
+    saveNewsSeen(5)
+    saveNewsSeen(3)
+    expect(loadNewsSeen()).toBe(5)
+    saveNewsSeen(6)
+    expect(loadNewsSeen()).toBe(6)
+  })
+
+  it.each(['', 'abc', '-1', '1.5', '2 '])('reads a damaged value (%j) as null, and a save replaces it', (stored) => {
+    localStorage.setItem(NEWS_SEEN_KEY, stored)
+    expect(loadNewsSeen()).toBeNull()
+    saveNewsSeen(1)
+    expect(loadNewsSeen()).toBe(1)
+  })
+
+  it('reads as null when storage refuses to read', () => {
+    localStorage.setItem(NEWS_SEEN_KEY, '2')
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError')
+    })
+    expect(loadNewsSeen()).toBeNull()
   })
 })
 

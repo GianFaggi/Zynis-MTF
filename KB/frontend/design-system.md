@@ -102,6 +102,13 @@ Other Desk paint, as arbitrary values in the components: Card border `color-mix(
 - **One color per group**, only in that circle and on the Purpose's outline (`card-stack`): `nextClipColor` takes the Area color fewest groups use, preferring one no Area has, in an order of its own (`CLIP_COLORS` in `src/desk/joins.ts`: plum, teal, rose, olive…) so the first groups look clearly different. The Card keeps its Area's color.
 - **The joining bar and the group bar** are `FloatingBar`s: `sheet` fill, `rule` border, 84 px above the bottom. The toast goes from 92 to 152 px while one shows.
 
+### Lo nuevo (#58)
+
+- **The notice** (`src/news/NewsNotice.tsx`) is a sheet of paper under the wordmark: `sheet` fill, `rule` border, `shadow-paper`, `z-10`, 64 px from the top and 14 px from the left, at most 360 px wide. At the top because the place above the Dock already belongs to the nudge, the bars and the toast.
+- **Title and "Entendido" share the first row**, so the button never scrolls away. The whole notice is at most 45% of the height and always leaves 224 px free (the top 64 px, plus the Dock and the toast); the list scrolls inside, fading in its last 12 px.
+- **On a screen up to 480 px tall** (a phone held sideways) it is up to 560 px wide, so the messages take fewer lines.
+- It is not modal, takes no focus, is not a live region (`role="status"` is the toast's) and ignores `Esc`. It hides while the search field is open, which uses the same place on a phone.
+
 **Where the accent is allowed** (change 3) — only on things the user did:
 
 | Place | How |

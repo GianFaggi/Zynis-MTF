@@ -17,7 +17,7 @@ const notesIn = (data: MtfData) => data.events.filter((event) => event.type === 
 type InstallNudgeProps = {
   /** "Cómo": opens Settings, where the install section is. */
   onHow: () => void
-  /** Something else has its place above the Dock: the nudge waits. */
+  /** A bar has its place above the Dock, or "Lo nuevo en MTF" is showing: the nudge waits. */
   waiting?: boolean
 }
 
